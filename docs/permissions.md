@@ -1,8 +1,8 @@
 # WinAdm permissions model (MVP)
 
 This document maps every MVP feature to the **minimum** permissions it needs in
-each system WinAdm talks to, and describes how the multi-tenant app
-registration is set up and consented in a customer tenant.
+each system WinAdm talks to, and describes how the app
+registration each organization creates for itself is set up and consented.
 
 Status: draft, written 2026-12-17 from Microsoft documentation. Nothing here has
 been verified against a live tenant yet (see [Open questions](#open-questions)).
@@ -28,7 +28,7 @@ been verified against a live tenant yet (see [Open questions](#open-questions)).
    and on-prem group membership are written in **AD**, not Graph. Graph is used
    for cloud-only users, cloud groups, licenses, sessions and MFA methods.
 5. **Consent once, up front.** All MVP Graph scopes are admin-consented in one
-   step during tenant onboarding (see [Consent](#consent-and-tenant-onboarding)).
+   step by the setup script (see [Setting up an organization](#setting-up-an-organization)).
    Incremental consent is not useful here because almost every scope requires
    admin consent anyway.
 
@@ -118,7 +118,7 @@ logged-on Windows user, with signing and sealing enabled (or LDAPS on 636).
 Password resets **require** an encrypted connection; the app refuses to reset
 over a plain bind.
 
-Recommendation for customers: do **not** use Domain Admins or Account
+Recommendation for organizations: do **not** use Domain Admins or Account
 Operators. Delegate on the OUs that hold managed users and groups (Delegation
 of Control wizard or `dsacls`) to a group such as `WinAdm-Operators`.
 
@@ -144,7 +144,7 @@ Entra after the next sync (normally within 30 min)".
 ## Per-feature mapping
 
 Roles listed are the least-privileged built-in Entra roles that make the
-feature work. A customer can use a custom role instead.
+feature work. An organization can use a custom role instead.
 
 ### 1. Sign-in and connection
 
@@ -228,7 +228,7 @@ machine. It needs **no** Graph scope or role. (Reading Entra's own audit log,
 `AuditLog.Read.All` on `directoryAudits`, is a phase 2 feature and already
 covered by the MVP scope list.)
 
-## Recommended role bundles for customers
+## Recommended role bundles for organizations
 
 | Persona | Entra roles | Exchange | AD |
 | --- | --- | --- | --- |
@@ -240,39 +240,52 @@ Customers using PIM should make these roles eligible and have technicians
 activate them before a session. WinAdm reads the user's active roles via
 `/me/memberOf` (covered by `User.Read`) only to grey out buttons.
 
-## App registration (multi-tenant public client)
+## App registration (one per organization)
 
-One registration, owned by the vendor in the vendor's own tenant. Customers
-never create their own registration; they consent to ours, which creates an
-enterprise application (service principal) in their tenant.
+WinAdm is free and has no vendor-owned app registration. Each organization
+creates **its own single-tenant registration** in its own tenant with
+[`scripts/New-WinAdmAppRegistration.ps1`](../scripts/New-WinAdmAppRegistration.ps1).
+This means:
+
+- No publisher verification, no multi-tenant consent screen and no dependency
+  on a vendor tenant that could disappear.
+- The organization owns the registration and can see, restrict or delete it
+  like any other enterprise app.
+- WinAdm asks for the **client ID** and **tenant ID** on first run and stores
+  them locally per connection profile. MSPs run the script once in each
+  customer tenant and get one profile per customer.
+
+What the script creates:
 
 | Setting | Value |
 | --- | --- |
-| Supported account types | Accounts in any organizational directory (`AzureADMultipleOrgs`). No personal Microsoft accounts |
+| Display name | `WinAdm` (overridable with `-DisplayName`) |
+| Supported account types | This organization only (`AzureADMyOrg`) |
 | Platform | *Mobile and desktop applications* |
-| Redirect URIs | `ms-appx-web://microsoft.aad.brokerplugin/{client-id}` (WAM broker), `http://localhost` (system browser fallback), `https://login.microsoftonline.com/common/oauth2/nativeclient` (admin consent landing) |
-| Allow public client flows | Yes |
+| Redirect URIs | `ms-appx-web://microsoft.aad.brokerplugin/{client-id}` (WAM broker), `http://localhost` (system browser fallback) |
+| Allow public client flows | Yes (`isFallbackPublicClient = true`) |
 | Client secrets / certificates | None. A public client cannot keep a secret |
 | API permissions | The Graph delegated scopes above + Office 365 Exchange Online `Exchange.Manage` (delegated) |
-| Publisher verification | **Required before selling.** Link the registration to the vendor's Microsoft AI Cloud Partner Program (MPN) ID so customers see a verified publisher. Unverified multi-tenant apps are blocked from user consent and look untrustworthy on the consent screen |
-| Branding | Name "WinAdm", logo, homepage, privacy statement and terms of service URLs (needed for the consent screen and for publisher verification) |
-| Optional claims | None required |
+| Admin consent | Granted by the script for all users of the tenant (`oauth2PermissionGrant`, `consentType = AllPrincipals`) |
+| Assignment required | Yes. Only users or groups passed with `-AssignGroupId` (or assigned later in *Enterprise applications*) can sign in |
 
-MSAL.NET client setup (for the scaffolding):
+The script resolves permission IDs by name from the Graph and Exchange service
+principals in the tenant, so it has no hard-coded GUIDs to go stale. It is
+idempotent: running it again with the same display name updates the existing
+registration (for example to add scopes in a new WinAdm version) instead of
+creating a duplicate.
+
+MSAL.NET client setup (for the app code):
 
 ```csharp
-var app = PublicClientApplicationBuilder.Create(ClientId)
-    .WithAuthority(AzureCloudInstance.AzurePublic, "organizations")
+var app = PublicClientApplicationBuilder.Create(profile.ClientId)
+    .WithAuthority(AzureCloudInstance.AzurePublic, profile.TenantId)
     .WithParentActivityOrWindow(() => windowHandle)
     .WithBroker(new BrokerOptions(BrokerOptions.OperatingSystems.Windows))
     .Build();
-// Token cache persisted with Microsoft.Identity.Client.Extensions.Msal (DPAPI).
+// Token cache persisted with Microsoft.Identity.Client.Extensions.Msal (DPAPI),
+// one cache per connection profile.
 ```
-
-After the first sign-in, switch the authority to the user's tenant ID
-(`https://login.microsoftonline.com/{tenantId}`) so that MSP technicians
-working across tenants get tokens for the right customer. Multi-tenant
-switching (phase 2) keeps one MSAL account per tenant.
 
 Graph and Exchange are separate resources, so WinAdm holds two tokens:
 `https://graph.microsoft.com/.default` and
@@ -280,49 +293,56 @@ Graph and Exchange are separate resources, so WinAdm holds two tokens:
 the scopes that were consented, which keeps the code independent of the scope
 list.
 
-## Consent and tenant onboarding
+## Setting up an organization
 
-Almost every MVP scope requires admin consent, so a technician cannot just sign
-in and go. Onboarding a customer tenant is one step done by an admin:
+1. An admin with **Cloud Application Administrator** or **Application
+   Administrator** (both can create app registrations and grant admin consent
+   for delegated Graph permissions; Privileged Role Administrator or Global
+   Administrator also work) runs, in PowerShell 7 with the
+   `Microsoft.Graph.Applications` and `Microsoft.Graph.Identity.SignIns`
+   modules installed:
 
-1. An admin with **Privileged Role Administrator**, **Cloud Application
-   Administrator** or **Application Administrator** (all can grant consent for
-   delegated Graph permissions; Global Administrator also works) opens the
-   consent link from WinAdm's first-run screen:
-   `https://login.microsoftonline.com/{tenant-id-or-domain}/adminconsent?client_id={client-id}&redirect_uri=https://login.microsoftonline.com/common/oauth2/nativeclient`
-   This grants **all** permissions configured on the registration in one go.
-2. WinAdm detects the landing (`admin_consent=True`) and continues to normal
-   sign-in.
-3. Recommended hardening, documented in the customer guide:
-   - On the enterprise application, set **Assignment required = Yes** and
-     assign only the `WinAdm-Operators` group, so other users cannot even get
-     a token.
-   - Target the app with a Conditional Access policy (MFA or phishing-resistant
-     MFA, compliant device).
+   ```powershell
+   ./scripts/New-WinAdmAppRegistration.ps1 -TenantId contoso.onmicrosoft.com `
+       -AssignGroupId <object id of WinAdm-Operators>
+   ```
+
+   The script signs in interactively with `Application.ReadWrite.All`,
+   `DelegatedPermissionGrant.ReadWrite.All` and
+   `AppRoleAssignment.ReadWrite.All`, and prints the client ID and tenant ID.
+2. A technician starts WinAdm, enters the two IDs once, and signs in.
+3. Recommended hardening, documented in the admin guide:
+   - Keep *Assignment required* on and manage access through the
+     `WinAdm-Operators` group.
+   - Target the app with a Conditional Access policy (phishing-resistant MFA,
+     compliant device).
    - Keep user consent disabled tenant-wide; it is not needed.
 
-When a new version adds a scope (for example phase 2 Intune), the admin must
-consent again. WinAdm should check the consented scopes in the token (`scp`
-claim) at start-up and show "An administrator needs to approve new
-permissions" with the consent link, instead of failing on first use.
+When a new WinAdm version needs a new scope (for example phase 2 Intune), the
+release notes say so and the admin runs the new version of the script. WinAdm
+checks the `scp` claim at start-up and shows "Your administrator needs to run
+the setup script again" with the missing scopes, instead of failing on first
+use.
 
 ## Open questions
 
 These must be confirmed in a Microsoft 365 developer tenant and a lab AD before
 release (no test environment exists yet):
 
-1. Does `Connect-ExchangeOnline -AccessToken` with a token from a third-party
-   multi-tenant app and `Exchange.Manage` work for all MVP cmdlets? Microsoft
+1. Does `Connect-ExchangeOnline -AccessToken` with a token from the
+   organization's own public client app and `Exchange.Manage` work for all MVP cmdlets? Microsoft
    documents the delegated custom-app path mainly for the Admin API.
 2. Does the Exchange Online Admin API cover `Set-Mailbox -Type Shared`,
    mailbox permissions and auto-reply? If yes, prefer it over the PowerShell SDK.
 3. Can a Helpdesk Administrator call `revokeSignInSessions` on non-admin users
    with only `User.RevokeSessions.All` (expected yes)?
 4. Exact behaviour when restricted default user permissions are enabled in
-   the customer tenant (search may need Directory Readers).
-5. Whether WAM works for MSP technicians signing in with a guest or GDAP
-   relationship into customer tenants (phase 2 concern; GDAP roles map to the
-   same Entra roles listed here).
+   the tenant (search may need Directory Readers).
+5. Whether MSP technicians can sign in through GDAP to a customer's own
+   WinAdm registration (phase 2 concern; GDAP roles map to the same Entra
+   roles listed here).
+6. Run the setup script end to end in a developer tenant, including a tenant
+   without Exchange Online (the script then skips the Exchange permission).
 
 ## Sources
 
@@ -331,5 +351,6 @@ release (no test environment exists yet):
 - [List authentication methods](https://learn.microsoft.com/graph/api/authentication-list-methods) — roles Global Reader, Authentication Administrator, Privileged Authentication Administrator
 - [New Graph permissions for user accounts (Office 365 IT Pros, Feb 2025)](https://office365itpros.com/2025/02/04/graph-permissions-for-user-accounts/)
 - [Grant tenant-wide admin consent](https://learn.microsoft.com/entra/identity/enterprise-apps/grant-admin-consent)
+- [Grant and revoke API permissions programmatically](https://learn.microsoft.com/powershell/microsoftgraph/how-to-grant-revoke-api-permissions)
 - [Exchange Online Admin API authentication](https://learn.microsoft.com/exchange/reference/admin-api-authentication)
 - [Connect-ExchangeOnline](https://learn.microsoft.com/powershell/module/exchangepowershell/connect-exchangeonline)
