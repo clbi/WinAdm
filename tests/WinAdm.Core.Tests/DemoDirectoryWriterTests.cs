@@ -103,6 +103,7 @@ public class DemoDirectoryWriterTests
         Assert.Contains(_data.Users, u => u.Id == id);
         Assert.Equal(SyncStatus.PendingSync, details.SyncStatus);
         Assert.Equal("tp@fabrikam.example", details.Mailbox!.PrimarySmtpAddress);
+        Assert.Equal("tp@fabrikam.example", details.Summary.Mail);
         Assert.True(_writer.MustChangePassword(id));
 
         await _writer.ConfigureMailboxAsync(id, new MailboxSettings(["test@fabrikam.example"], "en-US", null, false));
