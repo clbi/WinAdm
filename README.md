@@ -29,6 +29,15 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 | `src/WinAdm.App` | WPF shell: windows, XAML, dependency injection. |
 | `tests/WinAdm.Core.Tests` | xUnit tests for core, demo data and view models. |
 
+## Onboarding templates
+
+**Templates** in the main window edits onboarding templates; **New user** runs the wizard (template → person → review → create).
+
+- A template sets where the account goes (AD OU or cloud-only), the naming rules for display name, UPN, SAM and mail, default attributes, groups, licenses and mailbox settings (aliases, language, time zone, archive).
+- Naming tokens: `{first}`, `{last}`, `{f}`, `{l}`, `{first:3}`, `{last:5}`. In UPN, SAM and mail, names are lower-cased and accents removed (`Åsa Öberg` → `asa.oberg`). If a name is taken, the same number is added to UPN, SAM and mail (`anna.berg2`, `annber2`).
+- Templates are JSON files in `%LOCALAPPDATA%\WinAdm\Templates\<tenant>\`, one per template, so they can be backed up or copied between machines. Demo mode starts with three examples.
+- The initial password is generated, shown once in the wizard and never written to the change log.
+
 ## How to add a feature
 
 - Reads go through `IDirectoryProvider`. Add to it, implement in `WinAdm.Demo`, then in the live provider.

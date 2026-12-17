@@ -1,8 +1,10 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using WinAdm.Core.Abstractions;
+using WinAdm.Core.Onboarding;
 using WinAdm.Demo;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Onboarding;
 using WinAdm.Storage;
 
 namespace WinAdm.App;
@@ -27,6 +29,21 @@ public partial class App : Application
         services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(new OffboardingDefaults(DemoData.LeaversOu));
         services.AddSingleton<OffboardingViewModelFactory>();
+
+        // Onboarding templates are kept per tenant, since they name its groups and licenses.
+        var templateStore = new JsonTemplateStore(JsonTemplateStore.DefaultDirectory("demo"));
+        Task.Run(() => DemoTemplates.SeedAsync(templateStore)).GetAwaiter().GetResult();
+        services.AddSingleton<ITemplateStore>(templateStore);
+        services.AddSingleton<IOnboardingCatalog, DemoOnboardingCatalog>();
+        services.AddTransient<TemplatesViewModel>();
+        services.AddTransient<TemplatesWindow>();
+        services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
+        services.AddSingleton<Func<Session, NewUserWizardViewModel>>(sp => session => new NewUserWizardViewModel(
+            sp.GetRequiredService<ITemplateStore>(),
+            sp.GetRequiredService<IDirectoryProvider>(),
+            sp.GetRequiredService<IDirectoryWriter>(),
+            sp.GetRequiredService<OperationRunner>(),
+            session));
         services.AddSingleton<MainViewModel>();
         services.AddTransient<AuditLogViewModel>();
         services.AddTransient<AuditLogWindow>();
