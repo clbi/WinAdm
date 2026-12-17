@@ -1,0 +1,129 @@
+<Window x:Class="WinAdm.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinAdm" Width="1200" Height="760" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+        <DataTemplate x:Key="LabeledValueTemplate">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Label}" Opacity="0.7" />
+                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Top bar: connection and sign-in -->
+        <Border DockPanel.Dock="Top" Padding="16,10" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+            <DockPanel>
+                <TextBlock Text="WinAdm" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" Margin="0,0,12,0" Opacity="0.8" />
+                    <Button Content="Sign in (demo)" Command="{Binding SignInCommand}"
+                            Visibility="{Binding IsSignedIn, Converter={StaticResource InverseBoolToVisibility}}" />
+                    <Button Content="Sign out" Command="{Binding SignOutCommand}"
+                            Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Padding="16,6" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+            <DockPanel>
+                <ProgressBar DockPanel.Dock="Right" Width="120" IsIndeterminate="True"
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding StatusText}" Opacity="0.8" />
+            </DockPanel>
+        </Border>
+
+        <Grid Margin="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Search -->
+            <DockPanel IsEnabled="{Binding IsSignedIn}">
+                <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
+                         Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Search users, groups and devices by name, UPN, department or OS" />
+                <ListBox ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,4">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding KindLabel}" Opacity="0.6" FontSize="11" />
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Subtitle}" Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <!-- User card (read-only in phase 0) -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <ContentControl Content="{Binding SelectedUser}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                        <TextBlock Text="{Binding Initials}" FontSize="20" Foreground="White"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="22" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Headline}" Opacity="0.7" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <ItemsControl ItemsSource="{Binding Badges}" Margin="0,10,0,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="0,0,6,0" Padding="8,2" CornerRadius="4" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                                                <TextBlock Text="{Binding}" FontSize="12" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="Identity" Style="{StaticResource SectionHeader}" />
+                                <ItemsControl ItemsSource="{Binding Identity}" ItemTemplate="{StaticResource LabeledValueTemplate}" />
+
+                                <TextBlock Text="Sign-in and MFA" Style="{StaticResource SectionHeader}" />
+                                <ItemsControl ItemsSource="{Binding Security}" ItemTemplate="{StaticResource LabeledValueTemplate}" />
+
+                                <TextBlock Text="Mailbox" Style="{StaticResource SectionHeader}" />
+                                <TextBlock Text="{Binding Mailbox}" />
+
+                                <TextBlock Text="Licenses" Style="{StaticResource SectionHeader}" />
+                                <ItemsControl ItemsSource="{Binding Licenses}" />
+
+                                <TextBlock Text="Groups" Style="{StaticResource SectionHeader}" />
+                                <ItemsControl ItemsSource="{Binding Groups}" />
+
+                                <TextBlock Text="Devices" Style="{StaticResource SectionHeader}" />
+                                <ItemsControl ItemsSource="{Binding Devices}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

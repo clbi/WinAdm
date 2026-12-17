@@ -1,3 +1,36 @@
 # WinAdm
 
 A Windows desktop app for managing users, groups and devices across on-premises Active Directory, Entra ID and Exchange Online from one window.
+
+## Status
+
+Phase 0: sign-in, quick search and a read-only user card, running against built-in demo data. Live connections to Microsoft Graph, AD and Exchange come next. See [docs/test-environment.md](docs/test-environment.md) for setting up a real tenant and AD lab.
+
+## Build and run
+
+Requires the .NET 10 SDK.
+
+```
+dotnet build WinAdm.slnx
+dotnet test WinAdm.slnx
+dotnet run --project src/WinAdm.App      # Windows only
+```
+
+The core, demo and presentation projects target plain `net10.0`, so they build and test on Linux and macOS too. Only `WinAdm.App` needs Windows to run.
+
+## Projects
+
+| Project | What it holds |
+| --- | --- |
+| `src/WinAdm.Core` | Models, interfaces (`IDirectoryProvider`, `IAuthenticator`, `IOperation`, `IAuditLog`) and the search index. No UI, no Microsoft SDKs. |
+| `src/WinAdm.Demo` | Made-up Fabrikam directory and in-memory implementations of the core interfaces. Used in demo mode and tests. |
+| `src/WinAdm.Presentation` | View models (CommunityToolkit.Mvvm). Testable without Windows. |
+| `src/WinAdm.App` | WPF shell: windows, XAML, dependency injection. |
+| `tests/WinAdm.Core.Tests` | xUnit tests for core, demo data and view models. |
+
+## How to add a feature
+
+- Reads go through `IDirectoryProvider`. Add to it, implement in `WinAdm.Demo`, then in the live provider.
+- Every change to the directory is an `IOperation`: `PreviewAsync` returns the planned changes shown to the admin, `ExecuteAsync` applies them. Run it through `OperationRunner`, which writes the audit entry.
+- Put logic in Core or Presentation, not in XAML code-behind, so it can be tested.
+- UI text is English only.
