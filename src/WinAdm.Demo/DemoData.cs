@@ -40,6 +40,9 @@ public sealed class DemoData
     private static readonly License EmsE5 = new("b05e124f-c7cc-45a0-a6aa-8cf78c946968", "Enterprise Mobility + Security E5");
 
     private readonly Dictionary<string, UserDetails> _details = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, GroupSummary> _groups = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<DeviceSummary> _devices;
+    private readonly Lock _lock = new();
 
     public DemoData(int userCount = 240, int seed = 4711)
     {
@@ -142,16 +145,80 @@ public sealed class DemoData
                 Devices: userDevices);
         }
 
-        Users = users;
-        Groups = groups.Select(g => g with { MemberCount = members[g.Id] }).ToList();
-        Devices = devices;
+        foreach (var g in groups)
+        {
+            _groups[g.Id] = g with { MemberCount = members[g.Id] };
+        }
+
+        _devices = devices;
     }
 
-    public IReadOnlyList<UserSummary> Users { get; }
+    /// <summary>Licenses the demo tenant owns, for assigning in onboarding and quick actions.</summary>
+    public static IReadOnlyList<License> AvailableLicenses { get; } = [E3, F3, EmsE5];
 
-    public IReadOnlyList<GroupSummary> Groups { get; }
+    public IReadOnlyList<UserSummary> Users
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _details.Values.Select(d => d.Summary).OrderBy(u => u.Id, StringComparer.Ordinal).ToList();
+            }
+        }
+    }
 
-    public IReadOnlyList<DeviceSummary> Devices { get; }
+    public IReadOnlyList<GroupSummary> Groups
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _groups.Values.OrderBy(g => g.Id, StringComparer.Ordinal).ToList();
+            }
+        }
+    }
 
-    public UserDetails? GetDetails(string userId) => _details.GetValueOrDefault(userId);
+    public IReadOnlyList<DeviceSummary> Devices
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _devices];
+            }
+        }
+    }
+
+    public UserDetails? GetDetails(string userId)
+    {
+        lock (_lock)
+        {
+            return _details.GetValueOrDefault(userId);
+        }
+    }
+
+    public GroupSummary? GetGroup(string groupId)
+    {
+        lock (_lock)
+        {
+            return _groups.GetValueOrDefault(groupId);
+        }
+    }
+
+    /// <summary>Applies a change to one user under the data lock. Used by <see cref="DemoDirectoryWriter"/>.</summary>
+    internal void Mutate(Action<MutableView> change)
+    {
+        lock (_lock)
+        {
+            change(new MutableView(this));
+        }
+    }
+
+    /// <summary>Direct access to the stores. Only valid inside <see cref="Mutate"/>.</summary>
+    internal readonly struct MutableView(DemoData data)
+    {
+        public Dictionary<string, UserDetails> Details => data._details;
+
+        public Dictionary<string, GroupSummary> Groups => data._groups;
+    }
 }
