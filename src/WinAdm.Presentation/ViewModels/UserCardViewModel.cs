@@ -4,6 +4,8 @@ namespace WinAdm.Presentation.ViewModels;
 
 public sealed record LabeledValue(string Label, string Value);
 
+public sealed record GroupItem(GroupSummary Group, string Label);
+
 /// <summary>Read-only user card: everything about one person on one screen.</summary>
 public sealed class UserCardViewModel(UserDetails details, TimeProvider clock)
 {
@@ -44,7 +46,9 @@ public sealed class UserCardViewModel(UserDetails details, TimeProvider clock)
 
     public IReadOnlyList<string> Licenses => Details.Licenses.Select(l => l.Name).ToList();
 
-    public IReadOnlyList<string> Groups => Details.Groups.Select(g => $"{g.DisplayName}  ({g.Type}, {Formatting.Source(g.Source)})").ToList();
+    public IReadOnlyList<string> Groups => GroupItems.Select(g => g.Label).ToList();
+
+    public IReadOnlyList<GroupItem> GroupItems => Details.Groups.Select(g => new GroupItem(g, $"{g.DisplayName}  ({g.Type}, {Formatting.Source(g.Source)})")).ToList();
 
     public IReadOnlyList<string> Devices => Details.Devices.Select(d => $"{d.DisplayName} · {d.OperatingSystem} · {(d.Compliant ? "Compliant" : "Not compliant")}").ToList();
 

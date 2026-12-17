@@ -2,6 +2,7 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using WinAdm.Core.Abstractions;
 using WinAdm.Demo;
+using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
 
 namespace WinAdm.App;
@@ -22,7 +23,11 @@ public partial class App : Application
         services.AddSingleton<IDirectoryProvider>(sp => new DemoDirectoryProvider(sp.GetRequiredService<DemoData>()));
         services.AddSingleton<IAuditLog, InMemoryAuditLog>();
         services.AddSingleton<OperationRunner>();
-        services.AddSingleton<MainViewModel>();
+        services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IOperationDialogs, WpfOperationDialogs>();
+        services.AddSingleton<QuickActionsViewModel>();
+        services.AddSingleton(sp => new MainViewModel(
+            sp.GetRequiredService<IAuthenticator>(), sp.GetRequiredService<IDirectoryProvider>(), sp.GetRequiredService<QuickActionsViewModel>()));
         services.AddSingleton<MainWindow>();
         _services = services.BuildServiceProvider();
 

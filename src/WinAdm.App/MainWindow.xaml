@@ -72,8 +72,24 @@
                 </ListBox>
             </DockPanel>
 
-            <!-- User card (read-only in phase 0) -->
-            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <!-- Quick actions for the selected user, then the user card -->
+            <DockPanel Grid.Column="2">
+            <Border DockPanel.Dock="Top" DataContext="{Binding QuickActions}" Padding="0,0,0,12" Margin="0,0,0,12"
+                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    Visibility="{Binding HasUser, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                <WrapPanel>
+                    <Button Content="Reset password" Command="{Binding ResetPasswordCommand}" Margin="0,0,4,6" />
+                    <CheckBox Content="Must change at next sign-in" IsChecked="{Binding MustChangePassword}" VerticalAlignment="Center" Margin="0,0,16,6" />
+                    <Button Content="Unlock" Command="{Binding UnlockCommand}" Margin="0,0,8,6"
+                            Visibility="{Binding CanUnlock, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="{Binding ToggleEnabledLabel}" Command="{Binding ToggleEnabledCommand}" Margin="0,0,8,6" />
+                    <Button Content="Sign out everywhere" Command="{Binding RevokeSessionsCommand}" Margin="0,0,16,6" />
+                    <ComboBox ItemsSource="{Binding GroupsToAdd}" SelectedItem="{Binding SelectedGroupToAdd}" DisplayMemberPath="DisplayName"
+                              MinWidth="180" Margin="0,0,4,6" ToolTip="Group to add the user to" />
+                    <Button Content="Add to group" Command="{Binding AddToGroupCommand}" Margin="0,0,0,6" />
+                </WrapPanel>
+            </Border>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <ContentControl Content="{Binding SelectedUser}">
                     <ContentControl.ContentTemplate>
                         <DataTemplate>
@@ -115,7 +131,18 @@
                                 <ItemsControl ItemsSource="{Binding Licenses}" />
 
                                 <TextBlock Text="Groups" Style="{StaticResource SectionHeader}" />
-                                <ItemsControl ItemsSource="{Binding Groups}" />
+                                <ItemsControl ItemsSource="{Binding GroupItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,1">
+                                                <Button DockPanel.Dock="Right" Content="Remove" Padding="8,0" FontSize="11"
+                                                        Command="{Binding DataContext.QuickActions.RemoveFromGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding Group}" />
+                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
                                 <TextBlock Text="Devices" Style="{StaticResource SectionHeader}" />
                                 <ItemsControl ItemsSource="{Binding Devices}" />
@@ -124,6 +151,7 @@
                     </ContentControl.ContentTemplate>
                 </ContentControl>
             </ScrollViewer>
+            </DockPanel>
         </Grid>
     </DockPanel>
 </Window>
