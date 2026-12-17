@@ -4,7 +4,7 @@ A Windows desktop app for managing users, groups and devices across on-premises 
 
 ## Status
 
-Phase 0: sign-in, quick search and a read-only user card, running against built-in demo data. Live connections to Microsoft Graph, AD and Exchange come next. See [docs/test-environment.md](docs/test-environment.md) for setting up a real tenant and AD lab.
+Phase 0: sign-in, quick search and a read-only user card. Runs against built-in demo data by default; live mode reads Entra ID through Microsoft Graph (see [docs/live-mode.md](docs/live-mode.md)). AD and Exchange connectors come next. See [docs/test-environment.md](docs/test-environment.md) for setting up a real tenant and AD lab.
 
 ## Build and run
 
@@ -24,10 +24,12 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 | --- | --- |
 | `src/WinAdm.Core` | Models, interfaces (`IDirectoryProvider`, `IAuthenticator`, `IOperation`, `IAuditLog`) and the search index. No UI, no Microsoft SDKs. |
 | `src/WinAdm.Demo` | Made-up Fabrikam directory and in-memory implementations of the core interfaces. Used in demo mode and tests. |
+| `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`. |
 | `src/WinAdm.Storage` | Local storage. `SqliteAuditLog` keeps the change log in `%LOCALAPPDATA%\WinAdm\` (`audit-demo.db` in demo mode). |
 | `src/WinAdm.Presentation` | View models (CommunityToolkit.Mvvm). Testable without Windows. |
 | `src/WinAdm.App` | WPF shell: windows, XAML, dependency injection. |
 | `tests/WinAdm.Core.Tests` | xUnit tests for core, demo data and view models. |
+| `tests/WinAdm.Graph.Tests` | Graph connector tests against a fake HTTP handler (no tenant needed). |
 
 ## Onboarding templates
 
