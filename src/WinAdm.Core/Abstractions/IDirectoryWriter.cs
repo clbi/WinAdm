@@ -17,7 +17,9 @@ public sealed record NewUser(
     string InitialPassword,
     bool MustChangePassword,
     DirectorySource Source,
-    string? OrganizationalUnit);
+    string? OrganizationalUnit,
+    string? Mail = null,
+    string? UsageLocation = null);
 
 /// <summary>Attributes to change on an existing user. Null means "do not touch"; an empty string clears the value.</summary>
 public sealed record UserUpdate(
@@ -27,6 +29,9 @@ public sealed record UserUpdate(
     string? Office = null,
     string? Manager = null,
     string? MobilePhone = null);
+
+/// <summary>Mailbox setup for a new user. Aliases are full SMTP addresses added as proxy addresses.</summary>
+public sealed record MailboxSettings(IReadOnlyList<string> Aliases, string? Language, string? TimeZone, bool ArchiveEnabled);
 
 public enum MailboxType
 {
@@ -67,6 +72,9 @@ public interface IDirectoryWriter
     Task AssignLicenseAsync(string userId, string skuId, CancellationToken cancellationToken = default);
 
     Task RemoveLicenseAsync(string userId, string skuId, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds aliases and sets regional settings and the online archive.</summary>
+    Task ConfigureMailboxAsync(string userId, MailboxSettings settings, CancellationToken cancellationToken = default);
 
     Task SetMailboxTypeAsync(string userId, MailboxType type, CancellationToken cancellationToken = default);
 
