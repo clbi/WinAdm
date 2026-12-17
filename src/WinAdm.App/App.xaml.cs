@@ -24,6 +24,9 @@ public partial class App : Application
         // Demo changes go to their own file so they never mix with changes made in a real tenant.
         services.AddSingleton<IAuditLog>(_ => new SqliteAuditLog(SqliteAuditLog.DefaultPath("audit-demo.db")));
         services.AddSingleton<OperationRunner>();
+        services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(new OffboardingDefaults(DemoData.LeaversOu));
+        services.AddSingleton<OffboardingViewModelFactory>();
         services.AddSingleton<MainViewModel>();
         services.AddTransient<AuditLogViewModel>();
         services.AddTransient<AuditLogWindow>();

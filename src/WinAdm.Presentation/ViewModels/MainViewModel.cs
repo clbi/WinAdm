@@ -93,6 +93,9 @@ public sealed partial class MainViewModel(IAuthenticator authenticator, IDirecto
         }
     }
 
+    /// <summary>Reloads the user card after something changed the selected user, such as offboarding.</summary>
+    public Task ReloadSelectedUserAsync() => LoadSelectedAsync(SelectedResult);
+
     /// <summary>Loads the user card. Exposed so tests can await it.</summary>
     internal Task? PendingDetails { get; private set; }
 
