@@ -1,5 +1,7 @@
 using System.Windows;
+using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.App;
 
@@ -8,15 +10,51 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly OffboardingViewModelFactory _offboarding;
     private readonly Func<AuditLogWindow> _createChangeLog;
+    private readonly Func<Session, NewUserWizardViewModel> _createWizard;
+    private readonly Func<TemplatesWindow> _createTemplates;
     private AuditLogWindow? _changeLog;
+    private TemplatesWindow? _templates;
 
-    public MainWindow(MainViewModel viewModel, OffboardingViewModelFactory offboarding, Func<AuditLogWindow> createChangeLog)
+    public MainWindow(
+        MainViewModel viewModel,
+        OffboardingViewModelFactory offboarding,
+        Func<AuditLogWindow> createChangeLog,
+        Func<Session, NewUserWizardViewModel> createWizard,
+        Func<TemplatesWindow> createTemplates)
     {
         InitializeComponent();
-        _viewModel = viewModel;
+        DataContext = _viewModel = viewModel;
         _offboarding = offboarding;
-        DataContext = viewModel;
         _createChangeLog = createChangeLog;
+        _createWizard = createWizard;
+        _createTemplates = createTemplates;
+    }
+
+    private void OpenNewUser_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Session is not { } session)
+        {
+            return;
+        }
+
+        var wizard = _createWizard(session);
+        wizard.UserCreated += async (_, userId) => await _viewModel.ReloadDirectoryAsync(userId);
+        new NewUserWizardWindow(wizard) { Owner = this }.Show();
+    }
+
+    private void OpenTemplates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_templates is null)
+        {
+            _templates = _createTemplates();
+            _templates.Owner = this;
+            _templates.Closed += (_, _) => _templates = null;
+            _templates.Show();
+        }
+        else
+        {
+            _templates.Activate();
+        }
     }
 
     private void OpenChangeLog_Click(object sender, RoutedEventArgs e)
