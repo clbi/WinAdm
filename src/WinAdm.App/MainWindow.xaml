@@ -28,6 +28,7 @@
                 <TextBlock Text="WinAdm" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" Margin="0,0,12,0" Opacity="0.8" />
+                    <Button Content="Change log" Margin="0,0,8,0" Click="OpenChangeLog_Click" ToolTip="Everything WinAdm has changed" />
                     <Button Content="Sign in (demo)" Command="{Binding SignInCommand}"
                             Visibility="{Binding IsSignedIn, Converter={StaticResource InverseBoolToVisibility}}" />
                     <Button Content="Sign out" Command="{Binding SignOutCommand}"

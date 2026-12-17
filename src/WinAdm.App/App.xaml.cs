@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WinAdm.Core.Abstractions;
 using WinAdm.Demo;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Storage;
 
 namespace WinAdm.App;
 
@@ -20,9 +21,13 @@ public partial class App : Application
         services.AddSingleton<DemoData>();
         services.AddSingleton<IAuthenticator, DemoAuthenticator>();
         services.AddSingleton<IDirectoryProvider>(sp => new DemoDirectoryProvider(sp.GetRequiredService<DemoData>()));
-        services.AddSingleton<IAuditLog, InMemoryAuditLog>();
+        // Demo changes go to their own file so they never mix with changes made in a real tenant.
+        services.AddSingleton<IAuditLog>(_ => new SqliteAuditLog(SqliteAuditLog.DefaultPath("audit-demo.db")));
         services.AddSingleton<OperationRunner>();
         services.AddSingleton<MainViewModel>();
+        services.AddTransient<AuditLogViewModel>();
+        services.AddTransient<AuditLogWindow>();
+        services.AddSingleton<Func<AuditLogWindow>>(sp => () => sp.GetRequiredService<AuditLogWindow>());
         services.AddSingleton<MainWindow>();
         _services = services.BuildServiceProvider();
 
