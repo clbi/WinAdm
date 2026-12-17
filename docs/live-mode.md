@@ -72,6 +72,10 @@ wrong and starts in demo mode.
 | User card: groups, licenses, MFA methods, devices | `memberOf`, `licenseDetails`, `authentication/methods`, `registeredDevices` |
 | User card: last sign-in | `signInActivity` (needs Entra ID P1 and a reports role) |
 
+Live mode is **read-only** for now: quick actions, offboarding and the
+new-user wizard are hidden until a Graph/AD writer exists. Onboarding
+templates can still be edited.
+
 A field the signed-in technician may not read (HTTP 403) stays empty instead
 of failing the card. On-premises AD (lockout, forest name) and Exchange Online
 (mailbox) come from their own connectors and are empty in live mode until

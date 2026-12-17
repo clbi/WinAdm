@@ -26,6 +26,7 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 | `src/WinAdm.Demo` | Made-up Fabrikam directory and in-memory implementations of the core interfaces. Used in demo mode and tests. |
 | `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`. |
 | `src/WinAdm.Storage` | Local storage. `SqliteAuditLog` keeps the change log in `%LOCALAPPDATA%\WinAdm\` (`audit-demo.db` in demo mode). |
+| `src/WinAdm.Composition` | Dependency injection for both modes (`AddWinAdm`), minus WPF windows. Tested in `CompositionTests`. |
 | `src/WinAdm.Presentation` | View models (CommunityToolkit.Mvvm). Testable without Windows. |
 | `src/WinAdm.App` | WPF shell: windows, XAML, dependency injection. |
 | `tests/WinAdm.Core.Tests` | xUnit tests for core, demo data and view models. |

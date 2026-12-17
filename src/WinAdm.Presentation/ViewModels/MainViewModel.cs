@@ -29,6 +29,11 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Actions for the selected user. Null when the app runs read-only.</summary>
     public QuickActionsViewModel? QuickActions { get; }
 
+    /// <summary>True when the directory can be changed. Write buttons (quick actions, new user, offboarding) are hidden otherwise.</summary>
+    public bool CanWrite => QuickActions is not null;
+
+    public string SignInLabel => authenticator.Mode == ConnectionMode.Demo ? "Sign in (demo)" : "Sign in";
+
     public ObservableCollection<SearchResultViewModel> Results { get; } = [];
 
     [ObservableProperty]

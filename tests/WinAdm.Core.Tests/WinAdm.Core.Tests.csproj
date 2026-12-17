@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\WinAdm.Composition\WinAdm.Composition.csproj" />
     <ProjectReference Include="..\..\src\WinAdm.Core\WinAdm.Core.csproj" />
     <ProjectReference Include="..\..\src\WinAdm.Demo\WinAdm.Demo.csproj" />
     <ProjectReference Include="..\..\src\WinAdm.Presentation\WinAdm.Presentation.csproj" />
