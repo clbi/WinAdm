@@ -57,7 +57,7 @@ public sealed record GroupSummary(
     GroupType Type,
     string? Mail,
     string? Description,
-    int MemberCount) : DirectoryObject(Id, DisplayName, Source)
+    int? MemberCount) : DirectoryObject(Id, DisplayName, Source)
 {
     public override DirectoryObjectKind Kind => DirectoryObjectKind.Group;
 
