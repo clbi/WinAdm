@@ -75,4 +75,10 @@ public interface IDirectoryWriter
 
     /// <summary>Forwards mail to <paramref name="address"/>, or stops forwarding when it is null.</summary>
     Task SetForwardingAsync(string userId, string? address, bool keepCopy, CancellationToken cancellationToken = default);
+
+    /// <summary>Gives <paramref name="delegateUpn"/> full access to the user's mailbox.</summary>
+    Task GrantMailboxFullAccessAsync(string userId, string delegateUpn, CancellationToken cancellationToken = default);
+
+    /// <summary>Moves an AD user to another OU. Cloud-only users have no OU.</summary>
+    Task MoveToOrganizationalUnitAsync(string userId, string organizationalUnitDn, CancellationToken cancellationToken = default);
 }
