@@ -183,7 +183,7 @@ public sealed class DemoDirectoryWriter(DemoData data, TimeProvider clock) : IDi
                 return;
             }
 
-            v.Groups[group.Id] = group with { MemberCount = Math.Max(0, group.MemberCount - 1) };
+            v.Groups[group.Id] = group with { MemberCount = group.MemberCount is int n ? Math.Max(0, n - 1) : null };
             v.Details[user.Summary.Id] = user with { Groups = user.Groups.Where(g => g.Id != group.Id).ToList() };
         });
         return Task.CompletedTask;
