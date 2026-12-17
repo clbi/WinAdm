@@ -12,6 +12,9 @@ public sealed class DemoData
     public const string Domain = "fabrikam.example";
     public const string ForestName = "corp.fabrikam.example";
 
+    /// <summary>Where offboarding moves leavers in the demo forest.</summary>
+    public const string LeaversOu = "OU=Leavers,OU=Fabrikam,DC=corp,DC=fabrikam,DC=example";
+
     private static readonly string[] FirstNames =
     [
         "Anna", "Erik", "Maria", "Lars", "Karin", "Johan", "Sara", "Anders", "Emma", "Per",
