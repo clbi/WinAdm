@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WinAdm.App/WinAdm.App.csproj" />
+    <Project Path="src/WinAdm.Core/WinAdm.Core.csproj" />
+    <Project Path="src/WinAdm.Demo/WinAdm.Demo.csproj" />
+    <Project Path="src/WinAdm.Presentation/WinAdm.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WinAdm.Core.Tests/WinAdm.Core.Tests.csproj" />
+  </Folder>
+</Solution>
