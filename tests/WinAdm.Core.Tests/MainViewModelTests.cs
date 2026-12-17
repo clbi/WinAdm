@@ -50,4 +50,20 @@ public class MainViewModelTests
         Assert.Empty(vm.Results);
         Assert.Null(vm.SelectedUser);
     }
+
+    [Fact]
+    public async Task Reload_shows_a_user_created_elsewhere()
+    {
+        var data = new DemoData();
+        var vm = new MainViewModel(new DemoAuthenticator(), new DemoDirectoryProvider(data, TimeSpan.Zero));
+        await vm.SignInCommand.ExecuteAsync(null);
+        var id = await new DemoDirectoryWriter(data, TimeProvider.System).CreateUserAsync(new WinAdm.Core.Abstractions.NewUser(
+            "Zed Zulu", "Zed", "Zulu", "zed.zulu@fabrikam.example", null, null, null, null, null, null, "Passw0rd!x", true, DirectorySource.EntraId, null));
+
+        await vm.ReloadDirectoryAsync(id);
+        await vm.PendingDetails!;
+
+        Assert.Equal("zed.zulu@fabrikam.example", vm.Query);
+        Assert.Equal("Zed Zulu", vm.SelectedUser?.DisplayName);
+    }
 }

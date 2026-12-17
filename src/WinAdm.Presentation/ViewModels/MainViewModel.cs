@@ -171,4 +171,26 @@ public sealed partial class MainViewModel : ObservableObject
             await LoadUserAsync(objects.OfType<UserSummary>().FirstOrDefault(u => u.Id == userId), CancellationToken.None);
         }
     }
+
+    /// <summary>Reloads the directory after a change made elsewhere (such as the new-user wizard) and shows <paramref name="userId"/> if given.</summary>
+    public async Task ReloadDirectoryAsync(string? userId = null, CancellationToken cancellationToken = default)
+    {
+        if (Session is null)
+        {
+            return;
+        }
+
+        var objects = await directory.LoadAllAsync(cancellationToken);
+        _index = new SearchIndex(objects);
+        QuickActions?.SetGroups(objects.OfType<GroupSummary>());
+        if (userId is not null && objects.OfType<UserSummary>().FirstOrDefault(u => u.Id == userId) is { } user)
+        {
+            Query = user.UserPrincipalName;
+            SelectedResult = Results.FirstOrDefault(r => r.Object.Id == userId);
+        }
+        else
+        {
+            RunSearch();
+        }
+    }
 }

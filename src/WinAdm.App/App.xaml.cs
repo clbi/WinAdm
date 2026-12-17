@@ -5,10 +5,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
+using WinAdm.Core.Onboarding;
 using WinAdm.Demo;
 using WinAdm.Graph;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Onboarding;
 using WinAdm.Storage;
 
 namespace WinAdm.App;
@@ -46,6 +48,15 @@ public partial class App : Application
         services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(new OffboardingDefaults(DemoData.LeaversOu));
         services.AddSingleton<OffboardingViewModelFactory>();
+        services.AddTransient<TemplatesViewModel>();
+        services.AddTransient<TemplatesWindow>();
+        services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
+        services.AddSingleton<Func<Session, NewUserWizardViewModel>>(sp => session => new NewUserWizardViewModel(
+            sp.GetRequiredService<ITemplateStore>(),
+            sp.GetRequiredService<IDirectoryProvider>(),
+            sp.GetRequiredService<IDirectoryWriter>(),
+            sp.GetRequiredService<OperationRunner>(),
+            session));
         services.AddSingleton<IOperationDialogs, WpfOperationDialogs>();
         if (settings.Mode != ConnectionMode.Live)
         {
@@ -77,6 +88,12 @@ public partial class App : Application
         services.AddSingleton<DemoData>();
         services.AddSingleton<IAuthenticator, DemoAuthenticator>();
         services.AddSingleton<IDirectoryProvider>(sp => new DemoDirectoryProvider(sp.GetRequiredService<DemoData>()));
+
+        // Onboarding templates are kept per tenant, since they name its groups and licenses.
+        var templateStore = new JsonTemplateStore(JsonTemplateStore.DefaultDirectory("demo"));
+        Task.Run(() => DemoTemplates.SeedAsync(templateStore)).GetAwaiter().GetResult();
+        services.AddSingleton<ITemplateStore>(templateStore);
+        services.AddSingleton<IOnboardingCatalog, DemoOnboardingCatalog>();
     }
 
     private void AddLive(IServiceCollection services, EntraSettings entra)
@@ -86,6 +103,10 @@ public partial class App : Application
         services.AddSingleton(sp => GraphAccessTokenProvider.CreateClient(sp.GetRequiredService<IEntraTokenSource>()));
         services.AddSingleton<IAuthenticator, LiveAuthenticator>();
         services.AddSingleton<IDirectoryProvider, GraphDirectoryProvider>();
+
+        // Until the live catalog exists, the template editor offers groups only; OUs, licenses and domains are typed in.
+        services.AddSingleton<ITemplateStore>(new JsonTemplateStore(JsonTemplateStore.DefaultDirectory(entra.TenantId)));
+        services.AddSingleton<IOnboardingCatalog, EmptyOnboardingCatalog>();
     }
 
     /// <summary>appsettings.json next to the exe, then %APPDATA%\WinAdm\settings.json, then WINADM_* environment variables.</summary>
