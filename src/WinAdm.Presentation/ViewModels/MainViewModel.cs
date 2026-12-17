@@ -7,11 +7,27 @@ using WinAdm.Core.Search;
 
 namespace WinAdm.Presentation.ViewModels;
 
-/// <summary>The main window: sign in, load the directory, quick search and show the selected user.</summary>
-public sealed partial class MainViewModel(IAuthenticator authenticator, IDirectoryProvider directory) : ObservableObject
+/// <summary>The main window: sign in, load the directory, quick search, show the selected user and act on them.</summary>
+public sealed partial class MainViewModel : ObservableObject
 {
+    private readonly IAuthenticator authenticator;
+    private readonly IDirectoryProvider directory;
     private SearchIndex _index = new([]);
     private CancellationTokenSource? _detailsCts;
+
+    public MainViewModel(IAuthenticator authenticator, IDirectoryProvider directory, QuickActionsViewModel? quickActions = null)
+    {
+        this.authenticator = authenticator;
+        this.directory = directory;
+        QuickActions = quickActions;
+        if (quickActions is not null)
+        {
+            quickActions.Changed = OnUserChangedAsync;
+        }
+    }
+
+    /// <summary>Actions for the selected user. Null when the app runs read-only.</summary>
+    public QuickActionsViewModel? QuickActions { get; }
 
     public ObservableCollection<SearchResultViewModel> Results { get; } = [];
 
@@ -51,6 +67,7 @@ public sealed partial class MainViewModel(IAuthenticator authenticator, IDirecto
             StatusText = "Loading directory…";
             var objects = await directory.LoadAllAsync(cancellationToken);
             _index = new SearchIndex(objects);
+            QuickActions?.SetGroups(objects.OfType<GroupSummary>());
             StatusText = $"{objects.OfType<UserSummary>().Count()} users, {objects.OfType<GroupSummary>().Count()} groups, {objects.OfType<DeviceSummary>().Count()} devices loaded";
             RunSearch();
         }
@@ -77,6 +94,7 @@ public sealed partial class MainViewModel(IAuthenticator authenticator, IDirecto
         _index = new SearchIndex([]);
         Results.Clear();
         SelectedUser = null;
+        QuickActions?.Attach(null, null);
         StatusText = "Not signed in";
     }
 
@@ -112,6 +130,7 @@ public sealed partial class MainViewModel(IAuthenticator authenticator, IDirecto
         if (user is null)
         {
             SelectedUser = null;
+            QuickActions?.Attach(Session, null);
             return;
         }
 
@@ -121,6 +140,7 @@ public sealed partial class MainViewModel(IAuthenticator authenticator, IDirecto
             if (!cancellationToken.IsCancellationRequested)
             {
                 SelectedUser = details is null ? null : new UserCardViewModel(details, TimeProvider.System);
+                QuickActions?.Attach(Session, details);
             }
         }
         catch (OperationCanceledException)
@@ -129,6 +149,26 @@ public sealed partial class MainViewModel(IAuthenticator authenticator, IDirecto
         catch (Exception ex)
         {
             StatusText = $"Could not load {user.DisplayName}: {ex.Message}";
+        }
+    }
+
+    /// <summary>After a quick action: rebuild the index so lists show the new state, then reload the card.</summary>
+    private async Task OnUserChangedAsync(string userId)
+    {
+        var objects = await directory.LoadAllAsync();
+        _index = new SearchIndex(objects);
+        QuickActions?.SetGroups(objects.OfType<GroupSummary>());
+        var selectedId = SelectedResult?.Object.Id;
+        RunSearch();
+        var reselected = Results.FirstOrDefault(r => r.Object.Id == selectedId);
+        if (reselected is not null)
+        {
+            SelectedResult = reselected;
+            await PendingDetails!;
+        }
+        else
+        {
+            await LoadUserAsync(objects.OfType<UserSummary>().FirstOrDefault(u => u.Id == userId), CancellationToken.None);
         }
     }
 
@@ -142,6 +182,7 @@ public sealed partial class MainViewModel(IAuthenticator authenticator, IDirecto
 
         var objects = await directory.LoadAllAsync(cancellationToken);
         _index = new SearchIndex(objects);
+        QuickActions?.SetGroups(objects.OfType<GroupSummary>());
         if (userId is not null && objects.OfType<UserSummary>().FirstOrDefault(u => u.Id == userId) is { } user)
         {
             Query = user.UserPrincipalName;

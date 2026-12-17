@@ -8,6 +8,7 @@ using WinAdm.Core.Configuration;
 using WinAdm.Core.Onboarding;
 using WinAdm.Demo;
 using WinAdm.Graph;
+using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.Onboarding;
 using WinAdm.Storage;
@@ -47,7 +48,6 @@ public partial class App : Application
         services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(new OffboardingDefaults(DemoData.LeaversOu));
         services.AddSingleton<OffboardingViewModelFactory>();
-
         services.AddTransient<TemplatesViewModel>();
         services.AddTransient<TemplatesWindow>();
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
@@ -57,7 +57,15 @@ public partial class App : Application
             sp.GetRequiredService<IDirectoryWriter>(),
             sp.GetRequiredService<OperationRunner>(),
             session));
-        services.AddSingleton<MainViewModel>();
+        services.AddSingleton<IOperationDialogs, WpfOperationDialogs>();
+        if (settings.Mode != ConnectionMode.Live)
+        {
+            // Quick actions write through the demo writer only; live mode stays read-only until a Graph/AD writer exists.
+            services.AddSingleton<QuickActionsViewModel>();
+        }
+
+        services.AddSingleton(sp => new MainViewModel(
+            sp.GetRequiredService<IAuthenticator>(), sp.GetRequiredService<IDirectoryProvider>(), sp.GetService<QuickActionsViewModel>()));
         services.AddTransient<AuditLogViewModel>();
         services.AddTransient<AuditLogWindow>();
         services.AddSingleton<Func<AuditLogWindow>>(sp => () => sp.GetRequiredService<AuditLogWindow>());
