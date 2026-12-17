@@ -21,6 +21,7 @@
     <ProjectReference Include="..\WinAdm.Demo\WinAdm.Demo.csproj" />
     <ProjectReference Include="..\WinAdm.Graph\WinAdm.Graph.csproj" />
     <ProjectReference Include="..\WinAdm.Presentation\WinAdm.Presentation.csproj" />
+    <ProjectReference Include="..\WinAdm.Storage\WinAdm.Storage.csproj" />
   </ItemGroup>
 
   <ItemGroup>

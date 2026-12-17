@@ -5,6 +5,7 @@
     <Project Path="src/WinAdm.Demo/WinAdm.Demo.csproj" />
     <Project Path="src/WinAdm.Graph/WinAdm.Graph.csproj" />
     <Project Path="src/WinAdm.Presentation/WinAdm.Presentation.csproj" />
+    <Project Path="src/WinAdm.Storage/WinAdm.Storage.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WinAdm.Core.Tests/WinAdm.Core.Tests.csproj" />
