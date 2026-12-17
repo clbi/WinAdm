@@ -78,6 +78,9 @@
                     <ContentControl.ContentTemplate>
                         <DataTemplate>
                             <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Offboard…"
+                                            Click="Offboard_Click" ToolTip="Disable, sign out and clean up this user, with a review before anything runs" />
                                 <StackPanel Orientation="Horizontal">
                                     <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource AccentFillColorDefaultBrush}">
                                         <TextBlock Text="{Binding Initials}" FontSize="20" Foreground="White"
@@ -88,6 +91,7 @@
                                         <TextBlock Text="{Binding Headline}" Opacity="0.7" />
                                     </StackPanel>
                                 </StackPanel>
+                                </DockPanel>
 
                                 <ItemsControl ItemsSource="{Binding Badges}" Margin="0,10,0,0">
                                     <ItemsControl.ItemsPanel>

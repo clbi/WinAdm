@@ -22,6 +22,9 @@ public partial class App : Application
         services.AddSingleton<IDirectoryProvider>(sp => new DemoDirectoryProvider(sp.GetRequiredService<DemoData>()));
         services.AddSingleton<IAuditLog, InMemoryAuditLog>();
         services.AddSingleton<OperationRunner>();
+        services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(new OffboardingDefaults(DemoData.LeaversOu));
+        services.AddSingleton<OffboardingViewModelFactory>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         _services = services.BuildServiceProvider();

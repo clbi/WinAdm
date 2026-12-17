@@ -1,0 +1,154 @@
+<Window x:Class="WinAdm.App.OffboardingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title}" Width="720" Height="680" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="StepCheck" TargetType="CheckBox">
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Margin" Value="28,2,0,0" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Indented" TargetType="FrameworkElement">
+            <Setter Property="Margin" Value="28,4,0,0" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="20">
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding UserPrincipalName}" Opacity="0.7" />
+        </StackPanel>
+
+        <!-- Buttons -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" IsChecked="{Binding Confirmed}"
+                      Content="I have reviewed these changes"
+                      Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVisibility}}" />
+            <Button DockPanel.Dock="Right" Content="Close" MinWidth="90" Margin="8,0,0,0" IsCancel="True" Click="Close_Click" />
+            <Button DockPanel.Dock="Right" Content="Run offboarding" MinWidth="130" Margin="8,0,0,0"
+                    Command="{Binding RunCommand}" Style="{DynamicResource AccentButtonStyle}"
+                    Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVisibility}}" />
+            <Button DockPanel.Dock="Right" Content="Back" MinWidth="90" Margin="8,0,0,0" Command="{Binding BackCommand}"
+                    Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVisibility}}" />
+            <Button DockPanel.Dock="Right" Content="Review changes" MinWidth="130" Margin="8,0,0,0"
+                    Command="{Binding ReviewCommand}" Style="{DynamicResource AccentButtonStyle}"
+                    Visibility="{Binding IsConfiguring, Converter={StaticResource BoolToVisibility}}" />
+        </DockPanel>
+
+        <Grid>
+            <!-- Page 1: configure -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding IsConfiguring, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="Choose what to do. You will see every change before anything runs." TextWrapping="Wrap" />
+
+                    <CheckBox Style="{StaticResource StepCheck}" Content="Disable account" IsChecked="{Binding DisableAccount}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Blocks sign-in. For synced users this is done in AD and reaches Entra ID at the next sync." />
+
+                    <CheckBox Style="{StaticResource StepCheck}" Content="Sign out of all sessions" IsChecked="{Binding RevokeSessions}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Revokes refresh tokens so apps and browsers must sign in again." />
+
+                    <StackPanel IsEnabled="{Binding HasMailbox}">
+                        <CheckBox Style="{StaticResource StepCheck}" Content="Convert mailbox to shared" IsChecked="{Binding ConvertMailboxToShared}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Keeps the mail after the license is removed." />
+
+                        <CheckBox Style="{StaticResource StepCheck}" Content="Give a colleague access to the mailbox" IsChecked="{Binding GrantMailboxAccess}" />
+                        <TextBox Style="{StaticResource Indented}" Text="{Binding MailboxDelegateUpn, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding GrantMailboxAccess}" ToolTip="UPN of the colleague, for example manager@contoso.com" />
+
+                        <CheckBox Style="{StaticResource StepCheck}" Content="Turn on automatic reply" IsChecked="{Binding SetAutoReply}" />
+                        <TextBox Style="{StaticResource Indented}" Text="{Binding AutoReplyMessage, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding SetAutoReply}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="60" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{}{name} and {delegate} are filled in for you." />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="This user has no mailbox."
+                               Visibility="{Binding HasMailbox, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                    <CheckBox Style="{StaticResource StepCheck}" Content="Remove from all groups" IsChecked="{Binding RemoveGroups}" />
+
+                    <CheckBox Style="{StaticResource StepCheck}" Content="Remove all licenses" IsChecked="{Binding RemoveLicenses}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Runs after the mailbox is converted, so no mail is lost." />
+
+                    <StackPanel IsEnabled="{Binding HasAdAccount}">
+                        <CheckBox Style="{StaticResource StepCheck}" Content="Move to leavers OU" IsChecked="{Binding MoveToLeaversOu}" />
+                        <TextBox Style="{StaticResource Indented}" Text="{Binding LeaversOu, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding MoveToLeaversOu}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="Cloud-only user, there is no OU to move."
+                               Visibility="{Binding HasAdAccount, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                    <ItemsControl ItemsSource="{Binding ValidationErrors}" Margin="0,16,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,4" Padding="8,4" CornerRadius="4" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Pages 2 and 3: review, then the same checklist with live status -->
+            <DockPanel Visibility="{Binding IsConfiguring, Converter={StaticResource InverseBoolToVisibility}}">
+                <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,6" CornerRadius="4"
+                        Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}">
+                    <Grid>
+                        <TextBlock Text="{Binding ReviewSummary}" TextWrapping="Wrap"
+                                   Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                   Visibility="{Binding IsRunningOrDone, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+                </Border>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Steps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,8" Padding="12,8" CornerRadius="6" BorderThickness="1"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Opacity="0.8" />
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding Changes}" Margin="12,4,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" Opacity="0.8" FontSize="12" TextWrapping="Wrap" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="{Binding Warning}" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                       Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}" />
+                                            <TextBlock Text="{Binding Error}" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Skipped" FontWeight="SemiBold" Margin="0,8,0,4" />
+                        <ItemsControl ItemsSource="{Binding SkippedSteps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Opacity="0.7" FontSize="12" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>
