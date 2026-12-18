@@ -46,6 +46,8 @@ public sealed class CompositionTests : IDisposable
         var main = sp.GetRequiredService<MainViewModel>();
         Assert.True(main.CanWrite);
         Assert.Equal("Sign in (demo)", main.SignInLabel);
+        Assert.True(main.Access.CanSwitchRole);
+        Assert.Same(main.Access, main.QuickActions!.Access);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
@@ -63,6 +65,7 @@ public sealed class CompositionTests : IDisposable
         Assert.False(main.CanWrite);
         Assert.Null(main.QuickActions);
         Assert.Equal("Sign in", main.SignInLabel);
+        Assert.False(main.Access.CanSwitchRole);
         Assert.Null(sp.GetService<IDirectoryWriter>());
         Assert.Null(sp.GetService<OffboardingViewModelFactory>());
         Assert.Null(sp.GetService<Func<Session, NewUserWizardViewModel>>());

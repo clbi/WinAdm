@@ -1,4 +1,5 @@
 using WinAdm.Core.Abstractions;
+using WinAdm.Core.Roles;
 
 namespace WinAdm.Core.Configuration;
 
@@ -12,6 +13,9 @@ public sealed class WinAdmSettings
     public ConnectionMode Mode { get; set; } = ConnectionMode.Demo;
 
     public EntraSettings Entra { get; set; } = new();
+
+    /// <summary>Which buttons each technician sees (Admin, ServiceDesk, Reader), optionally by group membership.</summary>
+    public RoleSettings Roles { get; set; } = new();
 
     /// <summary>Returns human-readable problems. Empty when the settings can be used as they are.</summary>
     public IReadOnlyList<string> Validate()

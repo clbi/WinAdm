@@ -81,6 +81,8 @@ The live Entra ID connector is covered by tests against a simulated Graph API an
 
 # For developers
 
+Roles: Admin, Service desk and Reader decide which actions the app offers. See [docs/roles.md](docs/roles.md).
+
 ## Build and run
 
 Requires the .NET 10 SDK.
