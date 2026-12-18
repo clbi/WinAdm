@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private readonly Func<AuditLogWindow> _createChangeLog;
     private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
+    private readonly ReportWindows _reports;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
 
@@ -20,7 +21,8 @@ public partial class MainWindow : Window
         OffboardingViewModelFactory? offboarding,
         Func<AuditLogWindow> createChangeLog,
         Func<Session, NewUserWizardViewModel>? createWizard,
-        Func<TemplatesWindow> createTemplates)
+        Func<TemplatesWindow> createTemplates,
+        ReportWindows reports)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
@@ -28,7 +30,12 @@ public partial class MainWindow : Window
         _createChangeLog = createChangeLog;
         _createWizard = createWizard;
         _createTemplates = createTemplates;
+        _reports = reports;
     }
+
+    private void OpenSecurity_Click(object sender, RoutedEventArgs e) => _reports.Show<SecurityOverviewWindow>(this);
+
+    private void OpenLicenses_Click(object sender, RoutedEventArgs e) => _reports.Show<LicenseOptimizationWindow>(this);
 
     private void OpenNewUser_Click(object sender, RoutedEventArgs e)
     {

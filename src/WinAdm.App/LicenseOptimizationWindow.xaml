@@ -1,0 +1,104 @@
+<Window x:Class="WinAdm.App.LicenseOptimizationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinAdm · License optimization" Width="1150" Height="720" MinWidth="820" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="MinWidth" Value="170" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        </Style>
+        <Style x:Key="TileValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="TileLabel" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="16">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource TileValue}" Text="{Binding TotalCostText}" />
+                    <TextBlock Style="{StaticResource TileLabel}" Text="License cost per month" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource TileValue}" Text="{Binding TotalWasteText}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <TextBlock Style="{StaticResource TileLabel}" Text="Unused per month" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource TileValue}" Text="{Binding YearlyWasteText}" />
+                    <TextBlock Style="{StaticResource TileLabel}" Text="Unused per year" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource TileValue}" Text="{Binding WastedSeatsText}" />
+                    <TextBlock Style="{StaticResource TileLabel}" Text="Seats to reclaim" />
+                </StackPanel>
+            </Border>
+        </WrapPanel>
+
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="Inactive after" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBox Width="60" Text="{Binding InactiveAfterDays, UpdateSourceTrigger=PropertyChanged, Delay=400}" VerticalAlignment="Center" />
+            <TextBlock Text="days" VerticalAlignment="Center" Margin="6,0,18,0" />
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
+            <Button Content="Reset prices" Command="{Binding ResetPricesCommand}" Margin="0,0,8,0"
+                    ToolTip="Go back to the built-in list prices" />
+            <Button Content="Export CSV…" Click="Export_Click" />
+        </WrapPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Notice}" TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,8" />
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding StatusText}" Opacity="0.8" Margin="0,8,0,0" />
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" MaxHeight="240" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="Licenses" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <DataGrid Grid.Row="1" ItemsSource="{Binding Usage}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="None">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="License" Binding="{Binding Name, Mode=OneWay}" IsReadOnly="True" Width="*" />
+                    <DataGridTextColumn Header="Bought" Binding="{Binding Purchased, Mode=OneWay}" IsReadOnly="True" Width="70" />
+                    <DataGridTextColumn Header="Assigned" Binding="{Binding Assigned, Mode=OneWay}" IsReadOnly="True" Width="75" />
+                    <DataGridTextColumn Header="Unassigned" Binding="{Binding Unassigned, Mode=OneWay}" IsReadOnly="True" Width="85" />
+                    <DataGridTextColumn Header="Disabled users" Binding="{Binding AssignedToDisabled, Mode=OneWay}" IsReadOnly="True" Width="105" />
+                    <DataGridTextColumn Header="Inactive users" Binding="{Binding AssignedToInactive, Mode=OneWay}" IsReadOnly="True" Width="105" />
+                    <DataGridTextColumn Header="Price / month" Binding="{Binding PriceText, UpdateSourceTrigger=LostFocus}" Width="105" />
+                    <DataGridTextColumn Header="Cost / month" Binding="{Binding MonthlyCost, Mode=OneWay}" IsReadOnly="True" Width="110" />
+                    <DataGridTextColumn Header="Unused / month" Binding="{Binding MonthlyWaste, Mode=OneWay}" IsReadOnly="True" Width="115" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Grid.Row="2" Text="Accounts holding licenses they may not need" FontSize="14" FontWeight="SemiBold" Margin="0,16,0,6" />
+            <DataGrid Grid.Row="3" ItemsSource="{Binding Candidates}" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" GridLinesVisibility="None">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="180" />
+                    <DataGridTextColumn Header="UPN" Binding="{Binding UserPrincipalName}" Width="*" />
+                    <DataGridTextColumn Header="Department" Binding="{Binding Department}" Width="110" />
+                    <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="160" />
+                    <DataGridTextColumn Header="Last sign-in" Binding="{Binding LastSignIn}" Width="100" />
+                    <DataGridTextColumn Header="Licenses" Binding="{Binding Licenses}" Width="260" />
+                    <DataGridTextColumn Header="Saving / month" Binding="{Binding MonthlySaving}" Width="110" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </DockPanel>
+</Window>
