@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Model;
+using WinAdm.Core.Roles;
 using WinAdm.Core.Search;
 
 namespace WinAdm.Presentation.ViewModels;
@@ -15,11 +16,18 @@ public sealed partial class MainViewModel : ObservableObject
     private SearchIndex _index = new([]);
     private CancellationTokenSource? _detailsCts;
 
-    public MainViewModel(IAuthenticator authenticator, IDirectoryProvider directory, QuickActionsViewModel? quickActions = null)
+    public MainViewModel(IAuthenticator authenticator, IDirectoryProvider directory, QuickActionsViewModel? quickActions = null, AccessViewModel? access = null)
     {
         this.authenticator = authenticator;
         this.directory = directory;
         QuickActions = quickActions;
+        Access = quickActions?.Access ?? access ?? AccessViewModel.FullAccess();
+        Access.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(CanCreateUsers));
+            OnPropertyChanged(nameof(CanOffboard));
+            OnPropertyChanged(nameof(CanEditTemplates));
+        };
         if (quickActions is not null)
         {
             quickActions.Changed = OnUserChangedAsync;
@@ -31,6 +39,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>True when the directory can be changed. Write buttons (quick actions, new user, offboarding) are hidden otherwise.</summary>
     public bool CanWrite => QuickActions is not null;
+
+    /// <summary>The technician's role in WinAdm, which decides the buttons below.</summary>
+    public AccessViewModel Access { get; }
+
+    public bool CanCreateUsers => CanWrite && Access.Can(AppPermission.CreateUser);
+
+    public bool CanOffboard => CanWrite && Access.Can(AppPermission.Offboard);
+
+    public bool CanEditTemplates => Access.Can(AppPermission.EditTemplates);
 
     public string SignInLabel => authenticator.Mode == ConnectionMode.Demo ? "Sign in (demo)" : "Sign in";
 
@@ -71,9 +88,10 @@ public sealed partial class MainViewModel : ObservableObject
             Session = await authenticator.SignInAsync(cancellationToken);
             StatusText = "Loading directory…";
             var objects = await directory.LoadAllAsync(cancellationToken);
+            await Access.ApplySignInAsync(Session!, objects, directory, cancellationToken);
             _index = new SearchIndex(objects);
             QuickActions?.SetGroups(objects.OfType<GroupSummary>());
-            StatusText = $"{objects.OfType<UserSummary>().Count()} users, {objects.OfType<GroupSummary>().Count()} groups, {objects.OfType<DeviceSummary>().Count()} devices loaded";
+            StatusText = $"Signed in as {Access.RoleName} · {objects.OfType<UserSummary>().Count()} users, {objects.OfType<GroupSummary>().Count()} groups, {objects.OfType<DeviceSummary>().Count()} devices loaded";
             RunSearch();
         }
         catch (OperationCanceledException)
