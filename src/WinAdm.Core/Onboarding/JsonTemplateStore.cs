@@ -84,7 +84,7 @@ public sealed class JsonTemplateStore(string directory) : ITemplateStore
     }
 
     // Files edited by hand may leave lists out; treat that as empty rather than failing later.
-    private static OnboardingTemplate Normalize(OnboardingTemplate t) => t with
+    internal static OnboardingTemplate Normalize(OnboardingTemplate t) => t with
     {
         Naming = t.Naming ?? NamingRules.Default,
         Groups = t.Groups ?? [],

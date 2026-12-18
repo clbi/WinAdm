@@ -48,6 +48,12 @@
                     <Button Content="Copy" Width="80" Margin="0,0,8,0" Command="{Binding DuplicateCommand}" />
                     <Button Content="Delete" Width="80" Click="Delete_Click" />
                 </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="Import…" Width="124" Margin="0,0,8,0" Click="Import_Click"
+                            ToolTip="Add or update templates from a WinAdm JSON file, with a preview first" />
+                    <Button Content="Export…" Width="124" Click="Export_Click"
+                            ToolTip="Save all saved templates to one JSON file, for source control or another machine" />
+                </StackPanel>
                 <ListBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>

@@ -53,6 +53,7 @@ public sealed class CompositionTests : IDisposable
         Assert.Same(main.Access, main.QuickActions!.Access);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
         Assert.NotNull(sp.GetService<IDeviceActions>());
         sp.GetRequiredService<DevicesViewModelFactory>();
@@ -79,6 +80,7 @@ public sealed class CompositionTests : IDisposable
         Assert.Equal("OU=Leavers,DC=corp,DC=contoso,DC=com", sp.GetRequiredService<OffboardingDefaults>().LeaversOu);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceInventory>());
         Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceActions>());
         sp.GetRequiredService<DevicesViewModelFactory>();
