@@ -48,7 +48,7 @@ The order is deliberate: the mailbox is converted *before* licenses are removed,
 
 ![Change log: filter by text, date and outcome, see every attribute before and after, and check integrity](docs/images/change-log.png)
 
-Every operation is written to a local, append-only log: who did it, when, to whom, and each attribute's value before and after. Filter by text, date range and outcome. **Check integrity** verifies the hash chain, so if anyone edits or deletes an entry with another tool, you will know.
+Every operation is written to a local, append-only log: who did it, when, to whom, and each attribute's value before and after. Search with several words or a "quoted phrase", and filter by admin, operation, date range and outcome. **Export** every matching entry to CSV for Excel, JSON, or JSON Lines and CEF for a SIEM such as Microsoft Sentinel, Splunk or QRadar ([details](docs/change-log.md)). **Check integrity** verifies the hash chain, so if anyone edits or deletes an entry with another tool, you will know.
 
 ## Safe by design
 
@@ -73,7 +73,7 @@ When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/
 | On-premises AD connector | ✅ (simulated) | ✅ |
 | Exchange Online connector | ✅ (simulated) | Coming next |
 | Onboarding templates | ✅ | ✅ |
-| Change log with integrity check | ✅ | ✅ |
+| Change log with integrity check, search and export | ✅ | ✅ |
 | Security overview (no MFA, inactive, privileged roles, expired passwords, risky sign-ins) | ✅ | ✅ Graph; sections that need a role or Entra ID P1/P2 show a warning instead |
 | License optimization (unused seats, cost per month, CSV export) | ✅ | ✅ Graph; prices are editable estimates |
 
@@ -124,6 +124,6 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 
 - Reads go through `IDirectoryProvider`. Add to it, implement in `WinAdm.Demo`, then in the live provider.
 - Every change to the directory is an `IOperation`: `PreviewAsync` returns the planned changes shown to the admin, `ExecuteAsync` applies them. Run it through `OperationRunner`, which writes the audit entry.
-- The change log is append-only. Triggers in the SQLite file refuse UPDATE and DELETE, and each entry is hash-chained to the one before it, so **Check integrity** in the Change log window shows if the file was edited with another tool. Do not add code that edits or removes entries.
+- The change log is append-only. Triggers in the SQLite file refuse UPDATE and DELETE, and each entry is hash-chained to the one before it, so **Check integrity** in the Change log window shows if the file was edited with another tool. Do not add code that edits or removes entries. Search and export (CSV, JSON, JSON Lines, CEF) are described in [docs/change-log.md](docs/change-log.md).
 - Put logic in Core or Presentation, not in XAML code-behind, so it can be tested.
 - UI text is English only.

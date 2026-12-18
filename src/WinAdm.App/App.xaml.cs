@@ -28,6 +28,7 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddWinAdm(settings, WinAdmPaths.Default, () => _mainWindowHandle);
         services.AddSingleton<IOperationDialogs, WpfOperationDialogs>();
+        services.AddSingleton<IFileSaveDialog, WpfFileSaveDialog>();
         services.AddTransient<TemplatesWindow>();
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
         services.AddTransient<AuditLogWindow>();

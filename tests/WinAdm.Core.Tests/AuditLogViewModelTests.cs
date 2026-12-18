@@ -1,5 +1,7 @@
 using WinAdm.Core.Abstractions;
 using WinAdm.Demo;
+using WinAdm.Core.Audit;
+using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
 
 namespace WinAdm.Core.Tests;
@@ -17,7 +19,21 @@ public class AuditLogViewModelTests
 
     private static readonly FixedClock Clock = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero), Stockholm);
 
-    private static async Task<(AuditLogViewModel Vm, InMemoryAuditLog Log)> CreateAsync()
+    private sealed class FakeSaveDialog(string? answer) : IFileSaveDialog
+    {
+        public string? SuggestedName { get; private set; }
+
+        public string? Extension { get; private set; }
+
+        public string? AskForSavePath(string title, string suggestedFileName, string fileTypeName, string extension)
+        {
+            SuggestedName = suggestedFileName;
+            Extension = extension;
+            return answer;
+        }
+    }
+
+    private static async Task<(AuditLogViewModel Vm, InMemoryAuditLog Log)> CreateAsync(IFileSaveDialog? saveDialog = null)
     {
         var log = new InMemoryAuditLog();
         // 2026-12-15 23:30 UTC is 2026-12-16 00:30 local.
@@ -27,7 +43,7 @@ public class AuditLogViewModelTests
             [], "Access denied"));
         await log.AppendAsync(new AuditEntry(new DateTimeOffset(2026, 12, 17, 8, 0, 0, TimeSpan.Zero), "admin@fab.example", "Fabrikam", "Add to group", true,
             [new PlannedChange("carl@fab.example", "memberOf", null, "Finance"), new PlannedChange("dana@fab.example", "memberOf", null, "Finance")], null));
-        var vm = new AuditLogViewModel(log, Clock);
+        var vm = new AuditLogViewModel(log, Clock, saveDialog);
         await vm.RefreshAsync();
         return (vm, log);
     }
@@ -166,5 +182,123 @@ public class AuditLogViewModelTests
 
         Assert.True(vm.IsIntact);
         Assert.Equal("Log intact: all 1 entries match their checksums.", vm.IntegrityText);
+    }
+
+    [Fact]
+    public async Task Admin_and_operation_pickers_list_what_is_in_the_log()
+    {
+        var (vm, log) = await CreateAsync();
+
+        Assert.Equal([AuditLogViewModel.AllAdmins, "admin@fab.example", "helpdesk@fab.example"], vm.Actors);
+        Assert.Equal([AuditLogViewModel.AllOperations, "Add to group", "Disable account", "Reset password"], vm.Operations);
+
+        await log.AppendAsync(new AuditEntry(Clock.GetUtcNow(), "boss@fab.example", "Fabrikam", "Offboard user", true, [], null));
+        await vm.RefreshAsync();
+        Assert.Equal("boss@fab.example", vm.Actors[2]);
+        Assert.Equal("Offboard user", vm.Operations[3]);
+    }
+
+    [Fact]
+    public async Task Admin_and_operation_filters()
+    {
+        var (vm, _) = await CreateAsync();
+
+        vm.ActorFilter = "admin@fab.example";
+        await vm.PendingLoad!;
+        Assert.Equal(["Add to group", "Disable account"], vm.Entries.Select(e => e.Operation));
+
+        vm.OperationFilter = "Disable account";
+        await vm.PendingLoad!;
+        Assert.Equal(["Disable account"], vm.Entries.Select(e => e.Operation));
+
+        vm.ClearFiltersCommand.Execute(null);
+        await vm.PendingLoad!;
+        Assert.Equal(AuditLogViewModel.AllAdmins, vm.ActorFilter);
+        Assert.Equal(AuditLogViewModel.AllOperations, vm.OperationFilter);
+        Assert.Equal(3, vm.Entries.Count);
+    }
+
+    [Fact]
+    public async Task Export_writes_every_matching_entry_in_the_chosen_format()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"winadm-export-{Guid.NewGuid():n}.cef");
+        var dialog = new FakeSaveDialog(path);
+        var (vm, _) = await CreateAsync(dialog);
+        try
+        {
+            vm.SearchText = "fab.example";
+            await vm.PendingLoad!;
+            vm.ExportFormat = vm.ExportFormats.Single(f => f.Format == AuditExportFormat.Cef);
+
+            await vm.ExportCommand.ExecuteAsync(null);
+
+            Assert.Equal(".cef", dialog.Extension);
+            Assert.Equal("winadm-change-log-20261217-1300.cef", dialog.SuggestedName);
+            var lines = await File.ReadAllLinesAsync(path);
+            Assert.Equal(4, lines.Length); // Two changes, one entry without changes, one with one change.
+            Assert.All(lines, l => Assert.StartsWith("CEF:0|WinAdm|WinAdm|", l));
+            Assert.Equal($"Exported 3 entries to {path}", vm.ExportText);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Export_ignores_the_page_limit()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"winadm-export-{Guid.NewGuid():n}.json");
+        var log = new InMemoryAuditLog();
+        for (var i = 0; i < AuditLogViewModel.PageSize + 10; i++)
+        {
+            await log.AppendAsync(new AuditEntry(Clock.GetUtcNow().AddMinutes(-i), "admin@fab.example", "Fabrikam", "Disable account", true, [], null));
+        }
+
+        var vm = new AuditLogViewModel(log, Clock, new FakeSaveDialog(path)) { ExportFormat = null };
+        vm.ExportFormat = vm.ExportFormats.Single(f => f.Format == AuditExportFormat.Json);
+        await vm.RefreshAsync();
+        try
+        {
+            await vm.ExportCommand.ExecuteAsync(null);
+
+            Assert.Equal(AuditLogViewModel.PageSize, vm.Entries.Count);
+            using var doc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            Assert.Equal(AuditLogViewModel.PageSize + 10, doc.RootElement.GetArrayLength());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Cancelling_the_save_dialog_writes_nothing()
+    {
+        var (vm, _) = await CreateAsync(new FakeSaveDialog(null));
+
+        await vm.ExportCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.ExportText);
+    }
+
+    [Fact]
+    public async Task Export_is_not_offered_without_a_save_dialog()
+    {
+        var (vm, _) = await CreateAsync();
+
+        Assert.False(vm.CanExport);
+        Assert.False(vm.ExportCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Export_reports_a_write_error()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"winadm-missing-{Guid.NewGuid():n}", "out.csv");
+        var (vm, _) = await CreateAsync(new FakeSaveDialog(path));
+
+        await vm.ExportCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Could not export the change log:", vm.ExportText);
     }
 }
