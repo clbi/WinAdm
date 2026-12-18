@@ -33,4 +33,4 @@ Other columns are listed as "not used" and ignored. A column called "Email" is d
 - Each person is a separate operation in the change log. If one fails, the rest carry on.
 - After the run, **Save results…** writes a CSV with the new accounts and their initial passwords for hand-over. The passwords are never written to the change log; treat the results file as secret.
 
-HR import works in demo mode and in live mode (Graph for cloud accounts, LDAP for AD accounts).
+HR import works in demo mode and in live mode (Graph for cloud accounts, LDAP for AD accounts). It needs the same role as creating one user (Admin, see [roles](roles.md)).

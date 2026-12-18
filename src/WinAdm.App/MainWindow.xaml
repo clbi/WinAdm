@@ -41,7 +41,7 @@
                             Visibility="{Binding CanCreateUsers, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Create a new employee from an onboarding template" />
                     <Button Content="HR import" Margin="0,0,8,0" Click="OpenHrImport_Click" IsEnabled="{Binding IsSignedIn}"
-                            Visibility="{Binding CanWrite, Converter={StaticResource BoolToVisibility}}"
+                            Visibility="{Binding CanCreateUsers, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Create many new employees at once from a CSV or Excel file" />
                     <Button Content="Templates" Margin="0,0,8,0" Click="OpenTemplates_Click" IsEnabled="{Binding IsSignedIn}"
                             Visibility="{Binding CanEditTemplates, Converter={StaticResource BoolToVisibility}}"

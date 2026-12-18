@@ -36,7 +36,7 @@ public partial class MainWindow : Window
 
     private void OpenHrImport_Click(object sender, RoutedEventArgs e)
     {
-        if (_createHrImport is null || _viewModel.Session is not { } session)
+        if (_createHrImport is null || !_viewModel.CanCreateUsers || _viewModel.Session is not { } session)
         {
             return;
         }
