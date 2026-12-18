@@ -121,6 +121,6 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 
 - Reads go through `IDirectoryProvider`. Add to it, implement in `WinAdm.Demo`, then in the live provider.
 - Every change to the directory is an `IOperation`: `PreviewAsync` returns the planned changes shown to the admin, `ExecuteAsync` applies them. Run it through `OperationRunner`, which writes the audit entry.
-- The change log is append-only. Triggers in the SQLite file refuse UPDATE and DELETE, and each entry is hash-chained to the one before it, so **Check integrity** in the Change log window shows if the file was edited with another tool. Do not add code that edits or removes entries.
+- The change log is append-only. Triggers in the SQLite file refuse UPDATE and DELETE, and each entry is hash-chained to the one before it, so **Check integrity** in the Change log window shows if the file was edited with another tool. Do not add code that edits or removes entries. Search and export (CSV, JSON, JSON Lines, CEF) are described in [docs/change-log.md](docs/change-log.md).
 - Put logic in Core or Presentation, not in XAML code-behind, so it can be tested.
 - UI text is English only.
