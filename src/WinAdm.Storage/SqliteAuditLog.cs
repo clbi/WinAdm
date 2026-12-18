@@ -120,31 +120,46 @@ public sealed class SqliteAuditLog : IVerifiableAuditLog
         }
 
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        var text = string.IsNullOrWhiteSpace(query.Text) ? null : query.Text.Trim();
 
         var rows = new List<(long Id, AuditEntry Entry)>();
         await using (var select = connection.CreateCommand())
         {
-            // winadm_contains is registered on every connection and uses the same comparison as AuditQuery.Matches.
-            select.CommandText = """
+            // winadm_contains and winadm_equals are registered on every connection and use the same comparisons as AuditQuery.Matches.
+            var sql = new StringBuilder("""
                 SELECT id, utc_ticks, offset_minutes, actor, tenant, operation, succeeded, error
                 FROM audit_entries e
                 WHERE ($since IS NULL OR utc_ticks >= $since)
                   AND ($until IS NULL OR utc_ticks < $until)
                   AND ($outcome = 0 OR succeeded = ($outcome = 1))
-                  AND ($text IS NULL
-                       OR winadm_contains(actor, $text) OR winadm_contains(tenant, $text)
-                       OR winadm_contains(operation, $text) OR winadm_contains(error, $text)
-                       OR EXISTS (SELECT 1 FROM audit_changes c WHERE c.entry_id = e.id
-                                  AND (winadm_contains(c.target, $text) OR winadm_contains(c.what, $text)
-                                       OR winadm_contains(c.before_value, $text) OR winadm_contains(c.after_value, $text))))
+                  AND ($actor IS NULL OR winadm_equals(actor, $actor))
+                  AND ($operation IS NULL OR winadm_equals(operation, $operation))
+                """);
+            var terms = query.Terms;
+            for (var i = 0; i < terms.Count; i++)
+            {
+                var p = $"$t{i}";
+                sql.Append(CultureInfo.InvariantCulture, $"""
+
+                      AND (winadm_contains(actor, {p}) OR winadm_contains(tenant, {p})
+                           OR winadm_contains(operation, {p}) OR winadm_contains(error, {p})
+                           OR EXISTS (SELECT 1 FROM audit_changes c WHERE c.entry_id = e.id
+                                      AND (winadm_contains(c.target, {p}) OR winadm_contains(c.what, {p})
+                                           OR winadm_contains(c.before_value, {p}) OR winadm_contains(c.after_value, {p}))))
+                    """);
+                select.Parameters.AddWithValue(p, terms[i]);
+            }
+
+            sql.Append("""
+
                 ORDER BY utc_ticks DESC, id DESC
                 LIMIT $max
-                """;
+                """);
+            select.CommandText = sql.ToString();
             select.Parameters.AddWithValue("$since", (object?)query.Since?.UtcTicks ?? DBNull.Value);
             select.Parameters.AddWithValue("$until", (object?)query.Until?.UtcTicks ?? DBNull.Value);
             select.Parameters.AddWithValue("$outcome", (int)query.Outcome);
-            select.Parameters.AddWithValue("$text", (object?)text ?? DBNull.Value);
+            select.Parameters.AddWithValue("$actor", NullIfBlank(query.Actor));
+            select.Parameters.AddWithValue("$operation", NullIfBlank(query.Operation));
             select.Parameters.AddWithValue("$max", query.Max);
 
             await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -162,6 +177,30 @@ public sealed class SqliteAuditLog : IVerifiableAuditLog
         var changes = await ReadChangesAsync(connection, rows.Select(r => r.Id), cancellationToken).ConfigureAwait(false);
         return rows.Select(r => r.Entry with { Changes = changes.GetValueOrDefault(r.Id) ?? [] }).ToList();
     }
+
+    public async Task<AuditFacets> GetFacetsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        return new AuditFacets(
+            await DistinctAsync(connection, "actor", cancellationToken).ConfigureAwait(false),
+            await DistinctAsync(connection, "operation", cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IReadOnlyList<string>> DistinctAsync(SqliteConnection connection, string column, CancellationToken cancellationToken)
+    {
+        await using var select = connection.CreateCommand();
+        select.CommandText = $"SELECT DISTINCT {column} FROM audit_entries";
+        var values = new List<string>();
+        await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            values.Add(reader.GetString(0));
+        }
+
+        return AuditFacets.Distinct(values);
+    }
+
+    private static object NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? DBNull.Value : value.Trim();
 
     public async Task<AuditIntegrityResult> VerifyAsync(CancellationToken cancellationToken = default)
     {
@@ -226,6 +265,10 @@ public sealed class SqliteAuditLog : IVerifiableAuditLog
             connection.CreateFunction<string?, string?, bool>(
                 "winadm_contains",
                 (value, text) => text is not null && AuditQuery.Contains(value, text),
+                isDeterministic: true);
+            connection.CreateFunction<string?, string?, bool>(
+                "winadm_equals",
+                (value, text) => value is not null && text is not null && string.Equals(value, text, StringComparison.OrdinalIgnoreCase),
                 isDeterministic: true);
             await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
             return connection;

@@ -116,6 +116,56 @@ public abstract class AuditLogContractTests : IDisposable
         Assert.Equal(["Add to group"], entries.Select(e => e.Operation));
     }
 
+    [Theory]
+    [InlineData("admin finance", new[] { "Add to group" })]
+    [InlineData("helpdesk password", new[] { "Reset password" })]
+    [InlineData("\"add to\"", new[] { "Add to group" })]
+    [InlineData("\"to add\"", new string[0])]
+    [InlineData("anna finance", new string[0])]
+    [InlineData("  \"  ", new[] { "Onboard user", "Add to group", "Reset password", "Disable account" })]
+    public async Task Every_search_term_must_match(string text, string[] expected)
+    {
+        await SeedAsync();
+
+        var entries = await Log.QueryAsync(new AuditQuery(Text: text));
+
+        Assert.Equal(expected, entries.Select(e => e.Operation));
+    }
+
+    [Fact]
+    public async Task Actor_and_operation_filters_match_the_whole_value_ignoring_case()
+    {
+        await SeedAsync();
+
+        Assert.Equal(["Onboard user", "Reset password"], (await Log.QueryAsync(new AuditQuery(Actor: "HelpDesk@Fab.Example"))).Select(e => e.Operation));
+        Assert.Empty(await Log.QueryAsync(new AuditQuery(Actor: "helpdesk")));
+        Assert.Equal(["Reset password"], (await Log.QueryAsync(new AuditQuery(Operation: " reset PASSWORD "))).Select(e => e.Operation));
+        Assert.Empty(await Log.QueryAsync(new AuditQuery(Operation: "Reset")));
+    }
+
+    [Fact]
+    public async Task Facets_list_distinct_admins_and_operations_sorted()
+    {
+        await SeedAsync();
+        await Log.AppendAsync(Entry(40, "disable ACCOUNT", true, "Admin@fab.example"));
+
+        var facets = await Log.GetFacetsAsync();
+
+        Assert.Equal(["admin@fab.example", "helpdesk@fab.example"], facets.Actors, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(["Add to group", "Disable account", "Onboard user", "Reset password"], facets.Operations, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Unlimited_returns_everything()
+    {
+        for (var i = 0; i < 600; i++)
+        {
+            await Log.AppendAsync(Entry(i));
+        }
+
+        Assert.Equal(600, (await Log.QueryAsync(new AuditQuery(Max: AuditQuery.Unlimited))).Count);
+    }
+
     [Fact]
     public async Task Equal_timestamps_keep_the_later_append_first()
     {
@@ -137,6 +187,10 @@ public abstract class AuditLogContractTests : IDisposable
             new(Outcome: AuditOutcome.Failed, Text: "password"),
             new(Since: T0.AddMinutes(20)),
             new(Until: T0.AddMinutes(20)),
+            new(Text: "admin finance"),
+            new(Text: "\"reset password\" helpdesk"),
+            new(Actor: "HELPDESK@fab.example"),
+            new(Operation: "add to group", Text: "dana"),
         ];
 
         foreach (var query in queries)
