@@ -55,6 +55,10 @@
                     <Button Content="Templates" Margin="0,0,8,0" Click="OpenTemplates_Click" IsEnabled="{Binding IsSignedIn}"
                             Visibility="{Binding CanEditTemplates, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Edit onboarding templates" />
+                    <Button Content="Security" Margin="0,0,8,0" Click="OpenSecurity_Click" IsEnabled="{Binding IsSignedIn}"
+                            ToolTip="Accounts without MFA, inactive accounts, privileged roles, expired passwords and risky sign-ins" />
+                    <Button Content="Licenses" Margin="0,0,8,0" Click="OpenLicenses_Click" IsEnabled="{Binding IsSignedIn}"
+                            ToolTip="Unused licenses and what they cost per month" />
                     <Button Content="Change log" Margin="0,0,8,0" Click="OpenChangeLog_Click" ToolTip="Everything WinAdm has changed" />
                     <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}"
                             Visibility="{Binding IsSignedIn, Converter={StaticResource InverseBoolToVisibility}}" />

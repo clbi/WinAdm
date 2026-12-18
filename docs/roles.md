@@ -8,6 +8,7 @@ always acts as the signed-in person (delegated permissions). Give service desk s
 | Action | Admin | Service desk | Reader |
 |---|:-:|:-:|:-:|
 | Search, user card, change log | ✓ | ✓ | ✓ |
+| Security overview, license optimization (read-only) | ✓ | ✓ | ✓ |
 | Reset password | ✓ | ✓ | |
 | Unlock account | ✓ | ✓ | |
 | Sign out everywhere (revoke sessions) | ✓ | ✓ | |

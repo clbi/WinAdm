@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly Func<TemplatesWindow> _createTemplates;
     private readonly Func<Session, HrImportViewModel>? _createHrImport;
     private readonly DevicesViewModelFactory _devices;
+    private readonly ReportWindows _reports;
     private readonly Action _openCustomers;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
@@ -28,6 +29,7 @@ public partial class MainWindow : Window
         Func<Session, NewUserWizardViewModel>? createWizard,
         Func<TemplatesWindow> createTemplates,
         DevicesViewModelFactory devices,
+        ReportWindows reports,
         CustomerSwitcherViewModel customers,
         Action openCustomers,
         Func<Session, HrImportViewModel>? createHrImport = null)
@@ -41,6 +43,7 @@ public partial class MainWindow : Window
         _createWizard = createWizard;
         _createTemplates = createTemplates;
         _createHrImport = createHrImport;
+        _reports = reports;
         _devices = devices;
     }
 
@@ -65,6 +68,10 @@ public partial class MainWindow : Window
 
         new DevicesWindow(_devices.Create(card.Details, session)) { Owner = this }.Show();
     }
+
+    private void OpenSecurity_Click(object sender, RoutedEventArgs e) => _reports.Show<SecurityOverviewWindow>(this);
+
+    private void OpenLicenses_Click(object sender, RoutedEventArgs e) => _reports.Show<LicenseOptimizationWindow>(this);
 
     private void OpenCustomers_Click(object sender, RoutedEventArgs e) => _openCustomers();
 

@@ -51,8 +51,10 @@ been verified against a live tenant yet (see [Open questions](#open-questions)).
 | `GroupMember.ReadWrite.All` | Yes | Quick action / onboarding / offboarding: add or remove group members |
 | `User.ReadWrite.All` | Yes | Onboarding: create cloud-only users, set manager, set `usageLocation`, edit attributes |
 | `LicenseAssignment.ReadWrite.All` | Yes | Onboarding / offboarding: assign and remove licenses |
+| `RoleManagement.Read.Directory` | Yes | Phase 2 security overview: privileged role assignments (active and PIM-eligible) |
+| `IdentityRiskEvent.Read.All` | Yes | Phase 2 security overview: risky sign-ins (`riskDetections`) |
 
-Final MVP scope list (12 scopes plus the four OIDC/basic ones):
+Final scope list (MVP: 12 scopes plus the four OIDC/basic ones; the last line is the phase 2 security overview, Intune scopes are listed below):
 
 ```
 openid profile offline_access User.Read
@@ -61,10 +63,15 @@ AuditLog.Read.All UserAuthenticationMethod.Read.All
 User-PasswordProfile.ReadWrite.All User.EnableDisableAccount.All
 User.RevokeSessions.All GroupMember.ReadWrite.All
 User.ReadWrite.All LicenseAssignment.ReadWrite.All
+RoleManagement.Read.Directory IdentityRiskEvent.Read.All
 ```
 
+The last line was added in phase 2 for the security overview (see
+[9. Security overview](#9-security-overview-phase-2)). Organizations that set
+up WinAdm before that run the setup script again.
+
 Deliberately **not** requested in the MVP: `Directory.ReadWrite.All`,
-`Directory.AccessAsUser.All`, `RoleManagement.*`, `User.DeleteRestore.All`
+`Directory.AccessAsUser.All`, `RoleManagement.ReadWrite.*` (phase 2 only reads roles), `User.DeleteRestore.All`
 (offboarding disables, it does not delete) and `UserAuthenticationMethod.ReadWrite.All`
 (MFA reset is phase 2).
 
@@ -274,11 +281,56 @@ Notes:
   [roles.md](roles.md).
 - Not yet verified against a live tenant, like the rest of this document.
 
+### 9. Security overview (phase 2)
+
+Read-only. Each section degrades on its own: if a call returns 403 (or 400 for
+a premium-only endpoint in a tenant without the license), the window shows a
+warning for that section and still shows the rest.
+
+| Section | Graph call | Scope | Entra role | Tenant license |
+| --- | --- | --- | --- | --- |
+| Accounts without MFA | `GET /reports/authenticationMethods/userRegistrationDetails` | `AuditLog.Read.All` | **Reports Reader**, Security Reader or Global Reader | Entra ID P1 |
+| Inactive accounts | `GET /users?$select=…,signInActivity` | `User.Read.All` + `AuditLog.Read.All` | Reports Reader, Security Reader or Global Reader | Entra ID P1 |
+| Expired passwords | `GET /users?$select=…,lastPasswordChangeDateTime,passwordPolicies` | `User.Read.All` | None | — |
+| Privileged roles (active) | `GET /roleManagement/directory/roleAssignments?$expand=principal`, `GET /roleManagement/directory/roleDefinitions` | `RoleManagement.Read.Directory` | **Directory Readers**, Security Reader or Global Reader | — |
+| Privileged roles (PIM-eligible) | `GET /roleManagement/directory/roleEligibilitySchedules?$expand=principal` | `RoleManagement.Read.Directory` | Same as above | Entra ID P2 (left out without it) |
+| Risky sign-ins | `GET /identityProtection/riskDetections` (last 90 days, `activity = signin`) | `IdentityRiskEvent.Read.All` | **Security Reader**, Security Operator or Global Reader | Entra ID P2 |
+
+Notes:
+
+- "Expired" means older than the maximum password age set in the window
+  (default 90 days), not the tenant's own expiry policy. Most cloud tenants no
+  longer expire passwords, and for synced users the AD domain policy decides.
+  Accounts with `DisablePasswordExpiration` are never listed.
+- A user missing from `userRegistrationDetails` counts as "no MFA registered".
+- "Highly privileged" roles are a fixed list of built-in role template IDs in
+  `SecurityOverviewAnalyzer`. A holder of such a role without MFA or without a
+  sign-in in the inactivity window is marked "needs attention".
+- On-prem only accounts (no Entra object) are not covered yet; the AD connector
+  will add `lastLogonTimestamp` and `pwdLastSet`.
+
+### 10. License optimization (phase 2)
+
+Read-only. Licenses are removed through quick actions or offboarding, which
+need `LicenseAssignment.ReadWrite.All` (see above).
+
+| Data | Graph call | Scope | Entra role |
+| --- | --- | --- | --- |
+| Bought and assigned seats per SKU | `GET /subscribedSkus` | `Organization.Read.All` (already in the MVP list) | None (any member can read it; Global Reader for guests) |
+| Who holds which license | `GET /users?$select=…,assignedLicenses` | `User.Read.All` | None |
+| Inactive license holders | `signInActivity` as above | `AuditLog.Read.All` | Reports Reader. Without it only disabled holders are listed |
+
+Microsoft Graph has no price data. Monthly prices per SKU part number start
+from built-in US list prices (Microsoft's July 2026 price list, per user and
+month, annual commitment) and are edited in the window. Edits are saved per
+tenant in `%LOCALAPPDATA%\WinAdm\LicensePrices\<tenant>.json`. SKUs without
+a price are left out of the totals and named in the window.
+
 ## Recommended role bundles for organizations
 
 | Persona | Entra roles | Exchange | AD |
 | --- | --- | --- | --- |
-| Read-only / auditor | Global Reader | (Global Reader includes view-only Exchange) | Default read |
+| Read-only / auditor (incl. security overview) | Global Reader | (Global Reader includes view-only Exchange) | Default read |
 | Service desk (level 1) | Helpdesk Administrator, Authentication Administrator, Reports Reader | View-Only Organization Management | Reset Password, write `lockoutTime` on user OUs |
 | IT admin (full MVP) | User Administrator, License Administrator, Groups Administrator, Authentication Administrator, Reports Reader, Exchange Recipient Administrator | Included via Exchange Recipient Administrator | Full delegation from the AD table on user and group OUs, plus leavers OU |
 
