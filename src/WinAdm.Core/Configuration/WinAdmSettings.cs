@@ -19,6 +19,9 @@ public sealed class WinAdmSettings
     /// <summary>Which buttons each technician sees (Admin, ServiceDesk, Reader), optionally by group membership.</summary>
     public RoleSettings Roles { get; set; } = new();
 
+    /// <summary>Which made-up company demo mode shows (fabrikam or northwind). Ignored in live mode.</summary>
+    public string? DemoCompany { get; set; }
+
     /// <summary>Returns human-readable problems. Empty when the settings can be used as they are.</summary>
     public IReadOnlyList<string> Validate()
     {

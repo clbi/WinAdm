@@ -1,6 +1,7 @@
 using System.Windows;
 using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Customers;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.App;
@@ -13,6 +14,7 @@ public partial class MainWindow : Window
     private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
     private readonly ReportWindows _reports;
+    private readonly Action _openCustomers;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
 
@@ -22,10 +24,14 @@ public partial class MainWindow : Window
         Func<AuditLogWindow> createChangeLog,
         Func<Session, NewUserWizardViewModel>? createWizard,
         Func<TemplatesWindow> createTemplates,
-        ReportWindows reports)
+        ReportWindows reports,
+        CustomerSwitcherViewModel customers,
+        Action openCustomers)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
+        CustomerBar.DataContext = customers;
+        _openCustomers = openCustomers;
         _offboarding = offboarding;
         _createChangeLog = createChangeLog;
         _createWizard = createWizard;
@@ -36,6 +42,8 @@ public partial class MainWindow : Window
     private void OpenSecurity_Click(object sender, RoutedEventArgs e) => _reports.Show<SecurityOverviewWindow>(this);
 
     private void OpenLicenses_Click(object sender, RoutedEventArgs e) => _reports.Show<LicenseOptimizationWindow>(this);
+
+    private void OpenCustomers_Click(object sender, RoutedEventArgs e) => _openCustomers();
 
     private void OpenNewUser_Click(object sender, RoutedEventArgs e)
     {

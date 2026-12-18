@@ -37,6 +37,21 @@ public sealed class ReportViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Every_demo_company_has_privileged_roles_and_licenses()
+    {
+        foreach (var company in DemoCompany.All)
+        {
+            var source = new DemoReportSource(new DemoData(company));
+            var security = await source.GetSecurityDataAsync();
+            var licenses = await source.GetLicenseDataAsync();
+
+            Assert.Contains(security.RoleAssignments, r => r.RoleName == "Global Administrator");
+            Assert.All(licenses.Licenses, l => Assert.True(l.PurchasedUnits >= l.ConsumedUnits));
+            Assert.Contains(licenses.Licenses, l => l.ConsumedUnits > 0);
+        }
+    }
+
+    [Fact]
     public async Task Demo_results_do_not_drift_with_the_real_clock()
     {
         var data = new DemoData();

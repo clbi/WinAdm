@@ -5,17 +5,20 @@ namespace WinAdm.Demo;
 /// <summary>OUs, licenses and domains of the demo company.</summary>
 public sealed class DemoOnboardingCatalog(DemoData data) : IOnboardingCatalog
 {
+    /// <summary>The users OU of Fabrikam, the default demo company.</summary>
     public const string UsersOu = "OU=Users,OU=Fabrikam,DC=corp,DC=fabrikam,DC=example";
 
-    public static string DepartmentOu(string department) => $"OU={department},{UsersOu}";
+    public static string DepartmentOu(string department) => DepartmentOu(DemoCompany.Fabrikam, department);
+
+    public static string DepartmentOu(DemoCompany company, string department) => $"OU={department},{company.UsersOu}";
 
     public Task<IReadOnlyList<string>> ListOrganizationalUnitsAsync(CancellationToken cancellationToken = default)
     {
         IReadOnlyList<string> ous =
         [
-            UsersOu,
-            .. data.Users.Select(u => u.Department).OfType<string>().Distinct().Order(StringComparer.Ordinal).Select(DepartmentOu),
-            $"OU=Contractors,{UsersOu}",
+            data.Company.UsersOu,
+            .. data.Users.Select(u => u.Department).OfType<string>().Distinct().Order(StringComparer.Ordinal).Select(d => DepartmentOu(data.Company, d)),
+            $"OU=Contractors,{data.Company.UsersOu}",
         ];
         return Task.FromResult(ous);
     }
@@ -28,5 +31,5 @@ public sealed class DemoOnboardingCatalog(DemoData data) : IOnboardingCatalog
     }
 
     public Task<IReadOnlyList<string>> ListDomainsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<string>>([DemoData.Domain, $"sales.{DemoData.Domain}"]);
+        Task.FromResult<IReadOnlyList<string>>([data.Company.Domain, $"sales.{data.Company.Domain}"]);
 }
