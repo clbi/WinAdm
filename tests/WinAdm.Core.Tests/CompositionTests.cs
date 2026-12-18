@@ -2,9 +2,11 @@ using Microsoft.Extensions.DependencyInjection;
 using WinAdm.Composition;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
+using WinAdm.Core.Devices;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.Automation;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
 using WinAdm.Core.Scripts;
 using WinAdm.Core.Scheduling;
@@ -32,6 +34,7 @@ public sealed class CompositionTests : IDisposable
         var services = new ServiceCollection();
         services.AddWinAdm(settings, new WinAdmPaths(Path.Combine(_root, "local"), Path.Combine(_root, "roaming")));
         services.AddSingleton<IOperationDialogs, NoDialogs>();
+        services.AddSingleton<ITypedConfirmation, NoDialogs>();
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
@@ -60,6 +63,8 @@ public sealed class CompositionTests : IDisposable
         sp.GetRequiredService<ScheduleActionViewModelFactory>();
         sp.GetRequiredService<ScheduleMonitor>();
         Assert.StartsWith(_root, Assert.IsType<JsonScheduleStore>(sp.GetRequiredService<IScheduleStore>()).Path);
+        Assert.NotNull(sp.GetService<IDeviceActions>());
+        sp.GetRequiredService<DevicesViewModelFactory>();
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
     }
@@ -87,6 +92,9 @@ public sealed class CompositionTests : IDisposable
         sp.GetRequiredService<ScriptsViewModel>();
         sp.GetRequiredService<ScheduledActionsViewModel>();
         sp.GetRequiredService<ScheduleMonitor>();
+        Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceInventory>());
+        Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceActions>());
+        sp.GetRequiredService<DevicesViewModelFactory>();
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
     }
@@ -118,8 +126,10 @@ public sealed class CompositionTests : IDisposable
         Assert.StartsWith(_root, liveLog.Path);
     }
 
-    private sealed class NoDialogs : IOperationDialogs
+    private sealed class NoDialogs : IOperationDialogs, ITypedConfirmation
     {
+        public Task<bool> ConfirmTypedAsync(string title, IReadOnlyList<PlannedChange> changes, string mustType) => Task.FromResult(false);
+
         public Task<bool> ConfirmAsync(string title, IReadOnlyList<PlannedChange> changes) => Task.FromResult(false);
 
         public Task ShowResultAsync(string title, string message, bool succeeded, string? secret = null) => Task.CompletedTask;

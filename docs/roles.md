@@ -18,6 +18,11 @@ always acts as the signed-in person (delegated permissions). Give service desk s
 | Edit onboarding templates | ✓ | | |
 | Edit custom scripts | ✓ | | |
 | Schedule actions, and run them when they come due | ✓ | | |
+| Devices: list, compliance and details | ✓ | ✓ | ✓ |
+| Devices: sync, remote lock | ✓ | ✓ | |
+| Devices: show BitLocker recovery key | ✓ | ✓ | |
+| Devices: show local admin password (LAPS) | ✓ | | |
+| Devices: retire, wipe | ✓ | | |
 
 The table lives in code in `src/WinAdm.Core/Roles/AppRole.cs` (`RolePolicy`).
 

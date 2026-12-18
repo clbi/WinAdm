@@ -2,6 +2,7 @@ using System.Windows;
 using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.Automation;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Customers;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
@@ -18,6 +19,7 @@ public partial class MainWindow : Window
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
     private readonly AutomationServices _automation;
+    private readonly DevicesViewModelFactory _devices;
     private ScriptsWindow? _scripts;
     private ScheduledActionsWindow? _schedule;
 
@@ -28,6 +30,7 @@ public partial class MainWindow : Window
         Func<Session, NewUserWizardViewModel>? createWizard,
         Func<TemplatesWindow> createTemplates,
         AutomationServices automation,
+        DevicesViewModelFactory devices,
         CustomerSwitcherViewModel customers,
         Action openCustomers)
     {
@@ -40,6 +43,7 @@ public partial class MainWindow : Window
         _createWizard = createWizard;
         _createTemplates = createTemplates;
         _automation = automation;
+        _devices = devices;
         AttachSchedule();
     }
 
@@ -134,6 +138,16 @@ public partial class MainWindow : Window
             }
         };
         new ScheduleActionWindow(dialog) { Owner = this }.ShowDialog();
+    }
+
+    private void OpenDevices_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
+        {
+            return;
+        }
+
+        new DevicesWindow(_devices.Create(card.Details, session)) { Owner = this }.Show();
     }
 
     private void OpenCustomers_Click(object sender, RoutedEventArgs e) => _openCustomers();
