@@ -68,7 +68,7 @@ public sealed class DemoDirectoryWriter(DemoData data, TimeProvider clock) : IDi
             id = $"usr-new-{Interlocked.Increment(ref _created):D4}";
             var summary = new UserSummary(id, user.DisplayName, user.Source, user.UserPrincipalName,
                 hybrid ? user.SamAccountName : null, user.Mail ?? user.UserPrincipalName, user.Department, user.JobTitle, Enabled: true);
-            var ou = user.OrganizationalUnit ?? $"OU=Users,OU=Fabrikam,DC=corp,DC=fabrikam,DC=example";
+            var ou = user.OrganizationalUnit ?? data.Company.UsersOu;
             v.Details[id] = new UserDetails(
                 summary,
                 hybrid ? $"CN={user.DisplayName},{ou}" : null,
