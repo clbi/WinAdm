@@ -59,6 +59,7 @@ public partial class App : Application
     private void AddWindows(IServiceCollection services, ConnectionProfile profile)
     {
         services.AddSingleton<IOperationDialogs, WpfOperationDialogs>();
+        services.AddSingleton<IFileSaveDialog, WpfFileSaveDialog>();
         services.AddTransient<TemplatesWindow>();
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
         services.AddTransient<AuditLogWindow>();
