@@ -27,6 +27,11 @@ public enum AppPermission
     CreateUser,
     Offboard,
     EditTemplates,
+    SyncDevice,
+    LockDevice,
+    RetireOrWipeDevice,
+    ViewBitLockerKey,
+    ViewLapsPassword,
 }
 
 public static class RolePolicy
@@ -36,6 +41,9 @@ public static class RolePolicy
         AppPermission.ResetPassword,
         AppPermission.UnlockAccount,
         AppPermission.RevokeSessions,
+        AppPermission.SyncDevice,
+        AppPermission.LockDevice,
+        AppPermission.ViewBitLockerKey,
     };
 
     public static bool Allows(AppRole role, AppPermission permission) => role switch

@@ -2,6 +2,7 @@ using System.Windows;
 using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.HrImport;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Customers;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
@@ -15,6 +16,7 @@ public partial class MainWindow : Window
     private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
     private readonly Func<Session, HrImportViewModel>? _createHrImport;
+    private readonly DevicesViewModelFactory _devices;
     private readonly Action _openCustomers;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
@@ -25,6 +27,7 @@ public partial class MainWindow : Window
         Func<AuditLogWindow> createChangeLog,
         Func<Session, NewUserWizardViewModel>? createWizard,
         Func<TemplatesWindow> createTemplates,
+        DevicesViewModelFactory devices,
         CustomerSwitcherViewModel customers,
         Action openCustomers,
         Func<Session, HrImportViewModel>? createHrImport = null)
@@ -38,6 +41,7 @@ public partial class MainWindow : Window
         _createWizard = createWizard;
         _createTemplates = createTemplates;
         _createHrImport = createHrImport;
+        _devices = devices;
     }
 
     private void OpenHrImport_Click(object sender, RoutedEventArgs e)
@@ -50,6 +54,16 @@ public partial class MainWindow : Window
         var import = _createHrImport(session);
         import.UsersCreated += async (_, _) => await _viewModel.ReloadDirectoryAsync(null);
         new HrImportWindow(import) { Owner = this }.Show();
+    }
+
+    private void OpenDevices_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
+        {
+            return;
+        }
+
+        new DevicesWindow(_devices.Create(card.Details, session)) { Owner = this }.Show();
     }
 
     private void OpenCustomers_Click(object sender, RoutedEventArgs e) => _openCustomers();
