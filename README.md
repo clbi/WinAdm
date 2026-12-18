@@ -4,7 +4,7 @@ A Windows desktop app for managing users, groups and devices across on-premises 
 
 ## Status
 
-Phase 0: sign-in, quick search and a read-only user card. Runs against built-in demo data by default; live mode reads Entra ID through Microsoft Graph (see [docs/live-mode.md](docs/live-mode.md)). AD and Exchange connectors come next. See [docs/test-environment.md](docs/test-environment.md) for setting up a real tenant and AD lab.
+Phase 0: sign-in, quick search and a read-only user card. Runs against built-in demo data by default; live mode reads Entra ID through Microsoft Graph and writes through Graph or, for objects synced from AD, through LDAP to on-prem AD (see [docs/live-mode.md](docs/live-mode.md)). The Exchange Online connector comes next. See [docs/test-environment.md](docs/test-environment.md) for setting up a real tenant and AD lab.
 
 ## Build and run
 

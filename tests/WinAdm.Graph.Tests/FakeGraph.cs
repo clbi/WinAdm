@@ -12,6 +12,18 @@ internal sealed class FakeGraphHandler : HttpMessageHandler
 
     public List<HttpRequestMessage> Requests { get; } = [];
 
+    /// <summary>Every request as "METHOD /path" with its body, captured before the SDK disposes the content.</summary>
+    public List<(string Call, string? Body)> Calls { get; } = [];
+
+    /// <summary>Routes one method only, for example On("PATCH", "/v1.0/users/u1", ""). Checked before path-only routes.</summary>
+    public FakeGraphHandler On(string method, string path, string json, HttpStatusCode status = HttpStatusCode.OK) =>
+        On($"{method} {path}", json, status);
+
+    public FakeGraphHandler NoContent(string method, string path) => On(method, path, string.Empty, HttpStatusCode.NoContent);
+
+    public FakeGraphHandler Error(string method, string path, HttpStatusCode status, string code, string message) =>
+        On(method, path, $$$"""{"error":{"code":"{{{code}}}","message":"{{{message}}}"}}""", status);
+
     /// <summary>Path is matched without query string, for example "/v1.0/users" or "/v1.0/users/u1/memberOf".</summary>
     public FakeGraphHandler On(string path, string json, HttpStatusCode status = HttpStatusCode.OK)
     {
@@ -25,21 +37,25 @@ internal sealed class FakeGraphHandler : HttpMessageHandler
     public FakeGraphHandler NotFound(string path) =>
         On(path, """{"error":{"code":"Request_ResourceNotFound","message":"Resource does not exist."}}""", HttpStatusCode.NotFound);
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(request);
         var path = request.RequestUri!.AbsolutePath;
+        var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        Calls.Add(($"{request.Method} {path}", body));
         var key = KeyFor(request.RequestUri);
-        if (!_routes.TryGetValue(key, out var route) && !_routes.TryGetValue(path, out route))
+        var method = request.Method.Method;
+        if (!_routes.TryGetValue($"{method} {key}", out var route) && !_routes.TryGetValue($"{method} {path}", out route)
+            && !_routes.TryGetValue(key, out route) && !_routes.TryGetValue(path, out route))
         {
             route = (HttpStatusCode.NotFound, $$$"""{"error":{"code":"NoRoute","message":"No fake for {{{key}}}"}}""");
         }
 
-        return Task.FromResult(new HttpResponseMessage(route.Status)
+        return new HttpResponseMessage(route.Status)
         {
             Content = new StringContent(route.Body, Encoding.UTF8, "application/json"),
             RequestMessage = request,
-        });
+        };
     }
 
     /// <summary>Lets a test route a specific query (such as the signInActivity select) separately: "path?select=...".</summary>
