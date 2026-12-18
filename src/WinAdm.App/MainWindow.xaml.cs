@@ -2,6 +2,7 @@ using System.Windows;
 using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.HrImport;
+using WinAdm.Presentation.ViewModels.Customers;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.App;
@@ -14,6 +15,7 @@ public partial class MainWindow : Window
     private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
     private readonly Func<Session, HrImportViewModel>? _createHrImport;
+    private readonly Action _openCustomers;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
 
@@ -23,10 +25,14 @@ public partial class MainWindow : Window
         Func<AuditLogWindow> createChangeLog,
         Func<Session, NewUserWizardViewModel>? createWizard,
         Func<TemplatesWindow> createTemplates,
+        CustomerSwitcherViewModel customers,
+        Action openCustomers,
         Func<Session, HrImportViewModel>? createHrImport = null)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
+        CustomerBar.DataContext = customers;
+        _openCustomers = openCustomers;
         _offboarding = offboarding;
         _createChangeLog = createChangeLog;
         _createWizard = createWizard;
@@ -45,6 +51,8 @@ public partial class MainWindow : Window
         import.UsersCreated += async (_, _) => await _viewModel.ReloadDirectoryAsync(null);
         new HrImportWindow(import) { Owner = this }.Show();
     }
+
+    private void OpenCustomers_Click(object sender, RoutedEventArgs e) => _openCustomers();
 
     private void OpenNewUser_Click(object sender, RoutedEventArgs e)
     {
