@@ -46,6 +46,8 @@ public sealed class CompositionTests : IDisposable
         var main = sp.GetRequiredService<MainViewModel>();
         Assert.True(main.CanWrite);
         Assert.Equal("Sign in (demo)", main.SignInLabel);
+        Assert.True(main.Access.CanSwitchRole);
+        Assert.Same(main.Access, main.QuickActions!.Access);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
         Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
@@ -66,6 +68,8 @@ public sealed class CompositionTests : IDisposable
         Assert.True(main.CanWrite);
         Assert.NotNull(main.QuickActions);
         Assert.Equal("Sign in", main.SignInLabel);
+        Assert.False(main.Access.CanSwitchRole);
+        Assert.Same(main.Access, main.QuickActions!.Access);
         Assert.IsType<WinAdm.Graph.GraphDirectoryWriter>(sp.GetRequiredService<IDirectoryWriter>());
         Assert.IsType<WinAdm.ActiveDirectory.ActiveDirectoryWriter>(sp.GetRequiredService<IOnPremisesDirectory>());
         Assert.Equal("OU=Leavers,DC=corp,DC=contoso,DC=com", sp.GetRequiredService<OffboardingDefaults>().LeaversOu);

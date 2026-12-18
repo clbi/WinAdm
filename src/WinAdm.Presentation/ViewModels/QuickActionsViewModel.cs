@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Model;
 using WinAdm.Core.Operations;
+using WinAdm.Core.Roles;
 using WinAdm.Presentation.Dialogs;
 
 namespace WinAdm.Presentation.ViewModels;
@@ -11,10 +12,53 @@ namespace WinAdm.Presentation.ViewModels;
 /// <summary>
 /// One-click actions for the selected user. Every action shows a preview first,
 /// runs through <see cref="OperationRunner"/> (so it is audited) and then reloads the user.
+/// Which actions are offered depends on the technician's role (<see cref="Access"/>).
 /// </summary>
-public sealed partial class QuickActionsViewModel(IDirectoryWriter writer, OperationRunner runner, IOperationDialogs dialogs) : ObservableObject
+public sealed partial class QuickActionsViewModel : ObservableObject
 {
+    private readonly IDirectoryWriter writer;
+    private readonly OperationRunner runner;
+    private readonly IOperationDialogs dialogs;
     private Session? _session;
+
+    public QuickActionsViewModel(IDirectoryWriter writer, OperationRunner runner, IOperationDialogs dialogs, AccessViewModel? access = null)
+    {
+        this.writer = writer;
+        this.runner = runner;
+        this.dialogs = dialogs;
+        Access = access ?? AccessViewModel.FullAccess();
+        Access.Changed += (_, _) => OnAccessChanged();
+    }
+
+    public AccessViewModel Access { get; }
+
+    public bool ShowResetPassword => Access.Can(AppPermission.ResetPassword);
+
+    public bool ShowUnlock => CanUnlock && Access.Can(AppPermission.UnlockAccount);
+
+    public bool ShowToggleEnabled => Access.Can(AppPermission.EnableDisableAccount);
+
+    public bool ShowRevokeSessions => Access.Can(AppPermission.RevokeSessions);
+
+    public bool ShowGroupMembership => Access.Can(AppPermission.ManageGroupMembership);
+
+    /// <summary>False for a role that may not change anything, so the action bar is hidden.</summary>
+    public bool HasAnyAction => ShowResetPassword || Access.Can(AppPermission.UnlockAccount) || ShowToggleEnabled || ShowRevokeSessions || ShowGroupMembership;
+
+    public bool ShowActionBar => HasUser && HasAnyAction;
+
+    private void OnAccessChanged()
+    {
+        foreach (var name in new[] { nameof(ShowResetPassword), nameof(ShowUnlock), nameof(ShowToggleEnabled), nameof(ShowRevokeSessions), nameof(ShowGroupMembership), nameof(HasAnyAction), nameof(ShowActionBar) })
+        {
+            OnPropertyChanged(name);
+        }
+
+        foreach (var command in new IRelayCommand[] { ResetPasswordCommand, UnlockCommand, ToggleEnabledCommand, RevokeSessionsCommand, AddToGroupCommand, RemoveFromGroupCommand })
+        {
+            command.NotifyCanExecuteChanged();
+        }
+    }
 
     /// <summary>Called after an action changed something, so the window can reload the user and the search index.</summary>
     public Func<string, Task>? Changed { get; set; }
@@ -25,7 +69,7 @@ public sealed partial class QuickActionsViewModel(IDirectoryWriter writer, Opera
     private IReadOnlyList<GroupSummary> _allGroups = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUser), nameof(ToggleEnabledLabel), nameof(CanUnlock))]
+    [NotifyPropertyChangedFor(nameof(HasUser), nameof(ToggleEnabledLabel), nameof(CanUnlock), nameof(ShowUnlock), nameof(ShowActionBar))]
     [NotifyCanExecuteChangedFor(nameof(ResetPasswordCommand), nameof(UnlockCommand), nameof(ToggleEnabledCommand), nameof(RevokeSessionsCommand), nameof(AddToGroupCommand), nameof(RemoveFromGroupCommand))]
     public partial UserDetails? User { get; private set; }
 
@@ -77,34 +121,50 @@ public sealed partial class QuickActionsViewModel(IDirectoryWriter writer, Opera
 
     private bool CanRun() => User is not null && _session is not null && !IsRunning;
 
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private Task ResetPasswordAsync() => RunAsync(new ResetPasswordAction(writer, User!, MustChangePassword));
+    private bool CanResetPassword() => CanRun() && Access.Can(AppPermission.ResetPassword);
 
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private Task UnlockAsync() => RunAsync(new UnlockAccountAction(writer, User!));
+    private bool CanUnlockAccount() => CanRun() && Access.Can(AppPermission.UnlockAccount);
 
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private Task ToggleEnabledAsync() => RunAsync(new SetAccountEnabledAction(writer, User!, !User!.Summary.Enabled));
+    private bool CanToggleEnabled() => CanRun() && Access.Can(AppPermission.EnableDisableAccount);
 
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private Task RevokeSessionsAsync() => RunAsync(new RevokeSessionsAction(writer, User!));
+    private bool CanRevokeSessions() => CanRun() && Access.Can(AppPermission.RevokeSessions);
 
-    private bool CanAddToGroup() => CanRun() && SelectedGroupToAdd is not null;
+    private bool CanChangeGroups() => CanRun() && Access.Can(AppPermission.ManageGroupMembership);
+
+    [RelayCommand(CanExecute = nameof(CanResetPassword))]
+    private Task ResetPasswordAsync() => RunAsync(new ResetPasswordAction(writer, User!, MustChangePassword), AppPermission.ResetPassword);
+
+    [RelayCommand(CanExecute = nameof(CanUnlockAccount))]
+    private Task UnlockAsync() => RunAsync(new UnlockAccountAction(writer, User!), AppPermission.UnlockAccount);
+
+    [RelayCommand(CanExecute = nameof(CanToggleEnabled))]
+    private Task ToggleEnabledAsync() => RunAsync(new SetAccountEnabledAction(writer, User!, !User!.Summary.Enabled), AppPermission.EnableDisableAccount);
+
+    [RelayCommand(CanExecute = nameof(CanRevokeSessions))]
+    private Task RevokeSessionsAsync() => RunAsync(new RevokeSessionsAction(writer, User!), AppPermission.RevokeSessions);
+
+    private bool CanAddToGroup() => CanChangeGroups() && SelectedGroupToAdd is not null;
 
     [RelayCommand(CanExecute = nameof(CanAddToGroup))]
-    private Task AddToGroupAsync() => RunAsync(new AddToGroupAction(writer, User!, SelectedGroupToAdd!));
+    private Task AddToGroupAsync() => RunAsync(new AddToGroupAction(writer, User!, SelectedGroupToAdd!), AppPermission.ManageGroupMembership);
 
-    [RelayCommand(CanExecute = nameof(CanRun))]
+    [RelayCommand(CanExecute = nameof(CanChangeGroups))]
     private Task RemoveFromGroupAsync(GroupSummary? group) =>
-        group is null ? Task.CompletedTask : RunAsync(new RemoveFromGroupAction(writer, User!, group));
+        group is null ? Task.CompletedTask : RunAsync(new RemoveFromGroupAction(writer, User!, group), AppPermission.ManageGroupMembership);
 
     /// <summary>Preview, confirm, run, report. Exposed for tests through the commands.</summary>
-    private async Task RunAsync(UserQuickAction action)
+    private async Task RunAsync(UserQuickAction action, AppPermission permission)
     {
         var user = User!;
         IsRunning = true;
         try
         {
+            if (!Access.Can(permission))
+            {
+                await dialogs.ShowResultAsync(action.Name, $"Your role ({Access.RoleName}) cannot do this.", succeeded: false);
+                return;
+            }
+
             if (action.BlockedReason is { } reason)
             {
                 await dialogs.ShowResultAsync(action.Name, reason, succeeded: false);

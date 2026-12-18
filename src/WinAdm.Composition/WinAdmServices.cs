@@ -47,8 +47,11 @@ public static class WinAdmServices
         var auditFile = settings.Mode == ConnectionMode.Live ? "audit.db" : "audit-demo.db";
         services.AddSingleton<IAuditLog>(_ => new SqliteAuditLog(Path.Combine(paths.LocalData, auditFile)));
         services.AddSingleton<OperationRunner>();
+
+        // The role picker exists only in demo mode; in live mode the role comes from the settings and group membership.
+        services.AddSingleton(new AccessViewModel(settings.Roles, canSwitchRole: settings.Mode == ConnectionMode.Demo));
         services.AddSingleton(sp => new MainViewModel(
-            sp.GetRequiredService<IAuthenticator>(), sp.GetRequiredService<IDirectoryProvider>(), sp.GetService<QuickActionsViewModel>()));
+            sp.GetRequiredService<IAuthenticator>(), sp.GetRequiredService<IDirectoryProvider>(), sp.GetService<QuickActionsViewModel>(), sp.GetRequiredService<AccessViewModel>()));
         services.AddTransient<TemplatesViewModel>();
         services.AddTransient<AuditLogViewModel>();
         return services;
