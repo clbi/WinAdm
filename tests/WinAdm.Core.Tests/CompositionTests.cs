@@ -56,6 +56,7 @@ public sealed class CompositionTests : IDisposable
         Assert.Same(main.Access, main.QuickActions!.Access);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
         Assert.IsType<WinAdm.Demo.DemoScriptHost>(sp.GetRequiredService<IScriptHost>());
         sp.GetRequiredService<ScriptsViewModel>();
@@ -92,6 +93,7 @@ public sealed class CompositionTests : IDisposable
         sp.GetRequiredService<ScriptsViewModel>();
         sp.GetRequiredService<ScheduledActionsViewModel>();
         sp.GetRequiredService<ScheduleMonitor>();
+        Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceInventory>());
         Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceActions>());
         sp.GetRequiredService<DevicesViewModelFactory>();

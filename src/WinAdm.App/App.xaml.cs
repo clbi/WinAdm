@@ -9,6 +9,7 @@ using WinAdm.Core.Profiles;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.Automation;
+using WinAdm.Presentation.ViewModels.HrImport;
 using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Customers;
 using WinAdm.Presentation.ViewModels.Onboarding;
@@ -88,7 +89,8 @@ public partial class App : Application
             sp.GetRequiredService<DevicesViewModelFactory>(),
             sp.GetRequiredService<ReportWindows>(),
             _switcher!,
-            OpenCustomers));
+            OpenCustomers,
+            sp.GetService<Func<Session, HrImportViewModel>>()));
     }
 
     private void OpenCustomers()

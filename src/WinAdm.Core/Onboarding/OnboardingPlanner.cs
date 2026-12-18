@@ -180,6 +180,26 @@ public sealed class OnboardingPlanner
         return new OnboardingPlan(template, user, mailbox, managerName, errors, warnings);
     }
 
+    /// <summary>
+    /// Marks a planned account's names as taken, so the next plan from this planner picks other ones.
+    /// Used when many people are planned before any is created, such as an HR import.
+    /// </summary>
+    public void Reserve(OnboardingPlan plan)
+    {
+        foreach (var value in new[] { plan.User.UserPrincipalName, plan.User.Mail }.Concat(plan.Mailbox.Aliases))
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                _taken.Add(value);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(plan.User.SamAccountName))
+        {
+            _taken.Add("sam:" + plan.User.SamAccountName);
+        }
+    }
+
     private bool IsFree(string value) => !_taken.Contains(value);
 
     private static string? Override(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

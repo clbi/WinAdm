@@ -2,6 +2,7 @@ using System.Windows;
 using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.Automation;
+using WinAdm.Presentation.ViewModels.HrImport;
 using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Customers;
 using WinAdm.Presentation.ViewModels.Onboarding;
@@ -15,6 +16,7 @@ public partial class MainWindow : Window
     private readonly Func<AuditLogWindow> _createChangeLog;
     private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
+    private readonly Func<Session, HrImportViewModel>? _createHrImport;
     private readonly ReportWindows _reports;
     private readonly Action _openCustomers;
     private AuditLogWindow? _changeLog;
@@ -34,7 +36,8 @@ public partial class MainWindow : Window
         DevicesViewModelFactory devices,
         ReportWindows reports,
         CustomerSwitcherViewModel customers,
-        Action openCustomers)
+        Action openCustomers,
+        Func<Session, HrImportViewModel>? createHrImport = null)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
@@ -45,6 +48,7 @@ public partial class MainWindow : Window
         _createWizard = createWizard;
         _createTemplates = createTemplates;
         _automation = automation;
+        _createHrImport = createHrImport;
         _reports = reports;
         _devices = devices;
         AttachSchedule();
@@ -141,6 +145,18 @@ public partial class MainWindow : Window
             }
         };
         new ScheduleActionWindow(dialog) { Owner = this }.ShowDialog();
+    }
+
+    private void OpenHrImport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_createHrImport is null || !_viewModel.CanCreateUsers || _viewModel.Session is not { } session)
+        {
+            return;
+        }
+
+        var import = _createHrImport(session);
+        import.UsersCreated += async (_, _) => await _viewModel.ReloadDirectoryAsync(null);
+        new HrImportWindow(import) { Owner = this }.Show();
     }
 
     private void OpenDevices_Click(object sender, RoutedEventArgs e)

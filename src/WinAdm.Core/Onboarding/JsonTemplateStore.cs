@@ -84,12 +84,13 @@ public sealed class JsonTemplateStore(string directory) : ITemplateStore
     }
 
     // Files edited by hand may leave lists out; treat that as empty rather than failing later.
-    private static OnboardingTemplate Normalize(OnboardingTemplate t) => t with
+    internal static OnboardingTemplate Normalize(OnboardingTemplate t) => t with
     {
         Naming = t.Naming ?? NamingRules.Default,
         Groups = t.Groups ?? [],
         Licenses = t.Licenses ?? [],
         Mailbox = t.Mailbox is null ? TemplateMailbox.Default : t.Mailbox with { AliasFormats = t.Mailbox.AliasFormats ?? [] },
-        Scripts = t.Scripts ?? [],
+        // No scripts is stored as no property, so templates without scripts read and compare the same as before scripts existed.
+        Scripts = t.Scripts is { Count: > 0 } ? t.Scripts : null,
     };
 }

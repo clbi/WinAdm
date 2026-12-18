@@ -114,6 +114,46 @@ public sealed partial class TemplatesViewModel(ITemplateStore store, IOnboarding
         StatusText = $"Deleted \"{template.Name}\"";
     }
 
+    /// <summary>Writes the saved templates to one JSON file for source control or another machine. Unsaved edits are not included.</summary>
+    public async Task ExportAsync(string path, CancellationToken cancellationToken = default)
+    {
+        var templates = await store.ListAsync(cancellationToken);
+        await File.WriteAllTextAsync(path, TemplateExchange.Export(templates, DateTimeOffset.UtcNow), cancellationToken);
+        StatusText = $"Exported {templates.Count} templates to {Path.GetFileName(path)}";
+    }
+
+    /// <summary>Reads an export file and shows what importing it would change. Nothing is saved yet.</summary>
+    public async Task<TemplateImportPreview> PreviewImportAsync(string path, CancellationToken cancellationToken = default)
+    {
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(path, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new TemplateImportPreview([], [$"Could not read {Path.GetFileName(path)}: {ex.Message}"]);
+        }
+
+        var preview = TemplateExchange.Preview(
+            json,
+            await store.ListAsync(cancellationToken),
+            _groups.Count > 0 ? _groups.Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase) : null,
+            _licenses.Count > 0 ? _licenses.Select(l => l.SkuId).ToHashSet(StringComparer.OrdinalIgnoreCase) : null);
+        StatusText = preview.Summary;
+        return preview;
+    }
+
+    /// <summary>Saves the new and changed templates from a preview and reloads the list.</summary>
+    public async Task ApplyImportAsync(TemplateImportPreview preview, CancellationToken cancellationToken = default)
+    {
+        var saved = await TemplateExchange.ApplyAsync(preview, store, cancellationToken);
+        var selectedId = SelectedTemplate?.Id;
+        Reset(Templates, await store.ListAsync(cancellationToken));
+        SelectedTemplate = Templates.FirstOrDefault(t => t.Id == selectedId) ?? Templates.FirstOrDefault();
+        StatusText = saved == 1 ? "Imported 1 template" : $"Imported {saved} templates";
+    }
+
     private bool HasEditor() => Editor is not null;
 
     private void SetSelectedWithoutRebuild(OnboardingTemplate template, TemplateEditorViewModel editor)

@@ -161,7 +161,7 @@ public sealed partial class TemplateEditorViewModel : ObservableObject
         Office = Blank(Office),
         UsageLocation = Blank(UsageLocation)?.ToUpperInvariant(),
         MustChangePassword = MustChangePassword,
-        Scripts = Scripts.Where(x => x.IsSelected).Select(x => new TemplateScript(x.Id, x.Name)).ToList(),
+        Scripts = Scripts.Any(x => x.IsSelected) ? Scripts.Where(x => x.IsSelected).Select(x => new TemplateScript(x.Id, x.Name)).ToList() : null,
     };
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)

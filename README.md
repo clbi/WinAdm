@@ -27,7 +27,8 @@ Build a template once per role, then hire people with four steps: **template →
 - A template decides where the account goes (an AD OU or cloud-only), the naming rules, default attributes, groups, licenses and mailbox settings such as aliases, language, time zone and archive.
 - Names just work. `Åsa Öberg` becomes `asa.oberg@…` and `asaobe`, accents removed. If a name is taken, the same number is added to UPN, SAM and mail so they stay consistent.
 - A strong initial password is generated, shown once and never written to the log.
-- Hiring a team? **Create another** starts over with the same template.
+- Hiring a team? **Create another** starts over with the same template, or use **HR import** to create everyone in a CSV or Excel file at once, with a preview of every account first ([details](docs/hr-import.md)).
+- Templates as code: export them to one JSON file, keep it in Git and import it on another PC or tenant, with a preview of what changes ([format](docs/templates-as-code.md)).
 
 ## Offboarding without the checklist on a sticky note
 
@@ -73,7 +74,8 @@ When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/
 | Quick actions, onboarding, offboarding | ✅ | ✅ Graph for cloud objects, on-prem AD (LDAP) for synced ones. Mailbox steps wait for Exchange |
 | On-premises AD connector | ✅ (simulated) | ✅ |
 | Exchange Online connector | ✅ (simulated) | Coming next |
-| Onboarding templates | ✅ | ✅ |
+| Onboarding templates, JSON export/import | ✅ | ✅ |
+| HR import (CSV, Excel) | ✅ | ✅ |
 | Intune devices, BitLocker keys, LAPS passwords | ✅ | ✅ Microsoft Graph (new scopes: run the setup script again) |
 | Change log with integrity check, search and export | ✅ | ✅ |
 | Custom PowerShell steps, scheduled actions | ✅ (scripts simulated) | ✅ Scripts run in PowerShell on your PC |
