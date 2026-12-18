@@ -8,6 +8,7 @@ using WinAdm.Composition;
 using WinAdm.Core.Configuration;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.App;
@@ -28,6 +29,7 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddWinAdm(settings, WinAdmPaths.Default, () => _mainWindowHandle);
         services.AddSingleton<IOperationDialogs, WpfOperationDialogs>();
+        services.AddSingleton<ITypedConfirmation, WpfTypedConfirmation>();
         services.AddTransient<TemplatesWindow>();
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
         services.AddTransient<AuditLogWindow>();
@@ -39,7 +41,8 @@ public partial class App : Application
             sp.GetService<OffboardingViewModelFactory>(),
             sp.GetRequiredService<Func<AuditLogWindow>>(),
             sp.GetService<Func<Session, NewUserWizardViewModel>>(),
-            sp.GetRequiredService<Func<TemplatesWindow>>()));
+            sp.GetRequiredService<Func<TemplatesWindow>>(),
+            sp.GetRequiredService<DevicesViewModelFactory>()));
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         var window = _services.GetRequiredService<MainWindow>();

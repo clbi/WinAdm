@@ -2,8 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 using WinAdm.Composition;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
+using WinAdm.Core.Devices;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.Core.Tests;
@@ -29,6 +31,7 @@ public sealed class CompositionTests : IDisposable
         var services = new ServiceCollection();
         services.AddWinAdm(settings, new WinAdmPaths(Path.Combine(_root, "local"), Path.Combine(_root, "roaming")));
         services.AddSingleton<IOperationDialogs, NoDialogs>();
+        services.AddSingleton<ITypedConfirmation, NoDialogs>();
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
@@ -49,6 +52,8 @@ public sealed class CompositionTests : IDisposable
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
+        Assert.NotNull(sp.GetService<IDeviceActions>());
+        sp.GetRequiredService<DevicesViewModelFactory>();
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
     }
@@ -66,6 +71,9 @@ public sealed class CompositionTests : IDisposable
         Assert.Null(sp.GetService<IDirectoryWriter>());
         Assert.Null(sp.GetService<OffboardingViewModelFactory>());
         Assert.Null(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.Null(sp.GetService<IDeviceActions>());
+        Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceInventory>());
+        sp.GetRequiredService<DevicesViewModelFactory>();
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
     }
@@ -84,8 +92,10 @@ public sealed class CompositionTests : IDisposable
         Assert.StartsWith(_root, liveLog.Path);
     }
 
-    private sealed class NoDialogs : IOperationDialogs
+    private sealed class NoDialogs : IOperationDialogs, ITypedConfirmation
     {
+        public Task<bool> ConfirmTypedAsync(string title, IReadOnlyList<PlannedChange> changes, string mustType) => Task.FromResult(false);
+
         public Task<bool> ConfirmAsync(string title, IReadOnlyList<PlannedChange> changes) => Task.FromResult(false);
 
         public Task ShowResultAsync(string title, string message, bool succeeded, string? secret = null) => Task.CompletedTask;

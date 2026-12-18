@@ -12,6 +12,9 @@ internal sealed class FakeGraphHandler : HttpMessageHandler
 
     public List<HttpRequestMessage> Requests { get; } = [];
 
+    /// <summary>Lets a test read a request (such as its body) before the response is sent.</summary>
+    public Action<HttpRequestMessage>? OnRequest { get; set; }
+
     /// <summary>Path is matched without query string, for example "/v1.0/users" or "/v1.0/users/u1/memberOf".</summary>
     public FakeGraphHandler On(string path, string json, HttpStatusCode status = HttpStatusCode.OK)
     {
@@ -28,6 +31,7 @@ internal sealed class FakeGraphHandler : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(request);
+        OnRequest?.Invoke(request);
         var path = request.RequestUri!.AbsolutePath;
         var key = KeyFor(request.RequestUri);
         if (!_routes.TryGetValue(key, out var route) && !_routes.TryGetValue(path, out route))

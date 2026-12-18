@@ -155,7 +155,11 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <TextBlock Text="Devices" Style="{StaticResource SectionHeader}" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" VerticalAlignment="Bottom" Content="Manage devices…" Padding="8,2" Margin="0,0,0,6"
+                                            Click="OpenDevices_Click" ToolTip="Intune compliance, sync, lock, retire, wipe, BitLocker keys and LAPS password" />
+                                    <TextBlock Text="Devices" Style="{StaticResource SectionHeader}" />
+                                </DockPanel>
                                 <ItemsControl ItemsSource="{Binding Devices}" />
                             </StackPanel>
                         </DataTemplate>

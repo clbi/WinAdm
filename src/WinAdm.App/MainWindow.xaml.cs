@@ -1,6 +1,7 @@
 using System.Windows;
 using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.App;
@@ -12,6 +13,7 @@ public partial class MainWindow : Window
     private readonly Func<AuditLogWindow> _createChangeLog;
     private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
+    private readonly DevicesViewModelFactory _devices;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
 
@@ -20,7 +22,8 @@ public partial class MainWindow : Window
         OffboardingViewModelFactory? offboarding,
         Func<AuditLogWindow> createChangeLog,
         Func<Session, NewUserWizardViewModel>? createWizard,
-        Func<TemplatesWindow> createTemplates)
+        Func<TemplatesWindow> createTemplates,
+        DevicesViewModelFactory devices)
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
@@ -28,6 +31,17 @@ public partial class MainWindow : Window
         _createChangeLog = createChangeLog;
         _createWizard = createWizard;
         _createTemplates = createTemplates;
+        _devices = devices;
+    }
+
+    private void OpenDevices_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
+        {
+            return;
+        }
+
+        new DevicesWindow(_devices.Create(card.Details, session)) { Owner = this }.Show();
     }
 
     private void OpenNewUser_Click(object sender, RoutedEventArgs e)

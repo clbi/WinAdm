@@ -1,10 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
+using WinAdm.Core.Devices;
 using WinAdm.Core.Onboarding;
 using WinAdm.Demo;
 using WinAdm.Graph;
+using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
 using WinAdm.Storage;
 
@@ -49,6 +52,16 @@ public static class WinAdmServices
             sp.GetRequiredService<IAuthenticator>(), sp.GetRequiredService<IDirectoryProvider>(), sp.GetService<QuickActionsViewModel>()));
         services.AddTransient<TemplatesViewModel>();
         services.AddTransient<AuditLogViewModel>();
+
+        // Intune devices: the list, BitLocker keys and LAPS are reads and work in both modes. Remote actions
+        // (sync, lock, retire, wipe) are writes and only exist where IDeviceActions is registered.
+        services.AddSingleton(sp => new DevicesViewModelFactory(
+            sp.GetRequiredService<IDeviceInventory>(),
+            sp.GetRequiredService<OperationRunner>(),
+            sp.GetRequiredService<IOperationDialogs>(),
+            sp.GetRequiredService<ITypedConfirmation>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<IDeviceActions>()));
         return services;
     }
 
@@ -66,6 +79,9 @@ public static class WinAdmServices
             return store;
         });
         services.AddSingleton<IOnboardingCatalog, DemoOnboardingCatalog>();
+        services.AddSingleton<DemoDeviceManagement>();
+        services.AddSingleton<IDeviceInventory>(sp => sp.GetRequiredService<DemoDeviceManagement>());
+        services.AddSingleton<IDeviceActions>(sp => sp.GetRequiredService<DemoDeviceManagement>());
 
         // Writes exist only in demo mode until a Graph/AD writer is built. Everything that changes the directory
         // is registered here, so live mode cannot resolve it and the UI hides it (MainViewModel.CanWrite).
@@ -88,6 +104,8 @@ public static class WinAdmServices
         services.AddSingleton(sp => GraphAccessTokenProvider.CreateClient(sp.GetRequiredService<IEntraTokenSource>()));
         services.AddSingleton<IAuthenticator, LiveAuthenticator>();
         services.AddSingleton<IDirectoryProvider, GraphDirectoryProvider>();
+        services.AddSingleton<GraphDeviceManagement>();
+        services.AddSingleton<IDeviceInventory>(sp => sp.GetRequiredService<GraphDeviceManagement>());
 
         // Until the live catalog exists, the template editor offers groups only; OUs, licenses and domains are typed in.
         services.AddSingleton<ITemplateStore>(new JsonTemplateStore(paths.Templates(entra.TenantId)));
