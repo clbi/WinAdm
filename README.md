@@ -1,10 +1,88 @@
 # WinAdm
 
-A Windows desktop app for managing users, groups and devices across on-premises Active Directory, Entra ID and Exchange Online from one window.
+**Every user task across Active Directory, Entra ID and Exchange Online, in one fast Windows app.**
 
-## Status
+Stop jumping between Active Directory Users and Computers, the Entra admin center, the Exchange admin center and a folder of half-remembered PowerShell scripts. WinAdm puts the whole person on one screen: their AD account, their cloud identity, their mailbox, licenses, groups, MFA and devices. And it turns the jobs you do every week, like new starters, leavers and password resets, into guided flows that show you exactly what will change before anything does.
 
-Phase 0: sign-in, quick search and a read-only user card. Runs against built-in demo data by default; live mode reads Entra ID through Microsoft Graph (see [docs/live-mode.md](docs/live-mode.md)). AD and Exchange connectors come next. See [docs/test-environment.md](docs/test-environment.md) for setting up a real tenant and AD lab.
+WinAdm is **free**, runs on your own PC and talks straight to your own tenant. No cloud service in the middle, no subscription, no data leaving your organization.
+
+![WinAdm main window: instant search on the left, the full user card with quick actions on the right](docs/images/main.png)
+
+## Why admins like it
+
+- **Find anyone in a keystroke.** Search users, groups and devices as you type, by name, UPN, department or OS. Hundreds of objects are filtered instantly, with no waiting on a portal blade to load.
+- **The whole person on one card.** Identity, AD distinguished name, sync state, last sign-in, password age, MFA methods, mailbox, licenses, groups and devices side by side. Warning badges flag what needs attention: *Disabled*, *Locked out*, *No MFA*, *Sync error*.
+- **One-click fixes.** Reset a password, unlock, disable or enable, sign the user out everywhere, add or remove a group, right from the card.
+- **Nothing happens by surprise.** Every change is previewed first, attribute by attribute, before and after. You confirm, then it runs.
+- **A change log you can trust.** Everything WinAdm does is recorded, and the log is tamper-evident: entries are hash-chained, so you can prove nobody edited the history afterwards.
+- **Hybrid done right.** WinAdm knows which accounts live in AD and sync to Entra ID, and which are cloud-only, and does each change in the right place.
+
+## Onboarding in under a minute
+
+![New-user wizard: type a name and WinAdm works out display name, UPN, SAM and mail](docs/images/new-user.png)
+
+Build a template once per role, then hire people with four steps: **template → person → review → create**.
+
+- A template decides where the account goes (an AD OU or cloud-only), the naming rules, default attributes, groups, licenses and mailbox settings such as aliases, language, time zone and archive.
+- Names just work. `Åsa Öberg` becomes `asa.oberg@…` and `asaobe`, accents removed. If a name is taken, the same number is added to UPN, SAM and mail so they stay consistent.
+- A strong initial password is generated, shown once and never written to the log.
+- Hiring a team? **Create another** starts over with the same template, or use **HR import** to create everyone in a CSV or Excel file at once, with a preview of every account first ([details](docs/hr-import.md)).
+- Templates as code: export them to one JSON file, keep it in Git and import it on another PC or tenant, with a preview of what changes ([format](docs/templates-as-code.md)).
+
+## Offboarding without the checklist on a sticky note
+
+![Guided offboarding: every step and every change listed for review before anything runs](docs/images/offboarding.png)
+
+Click **Offboard…** on a user, tick what should happen and review the full plan before you run it:
+
+1. Disable the account, first, so access ends immediately.
+2. Sign the user out of every session.
+3. Convert the mailbox to shared, so no mail is lost.
+4. Give a colleague full access to the mailbox.
+5. Turn on an automatic reply, with the leaver's and the colleague's names filled in for you.
+6. Remove all group memberships and licenses.
+7. Move the AD account to your leavers OU.
+
+The order is deliberate: the mailbox is converted *before* licenses are removed, so it is never deleted by accident. WinAdm also warns you about the traps, such as a shared mailbox over 50 GB that still needs a license, or a leavers OU outside the Entra Connect sync scope.
+
+## A change log built for audits
+
+![Change log: filter by text, date and outcome, see every attribute before and after, and check integrity](docs/images/change-log.png)
+
+Every operation is written to a local, append-only log: who did it, when, to whom, and each attribute's value before and after. Filter by text, date range and outcome. **Check integrity** verifies the hash chain, so if anyone edits or deletes an entry with another tool, you will know.
+
+## Safe by design
+
+- **Your tenant, your app registration.** Each organization registers WinAdm in its own Entra ID with one script ([`scripts/New-WinAdmAppRegistration.ps1`](scripts/New-WinAdmAppRegistration.ps1)). WinAdm ships with no client ID of its own and no back end.
+- **Least privilege.** WinAdm signs in as the admin using it, with delegated permissions, so it can never do more than that admin's own roles allow. See [docs/permissions.md](docs/permissions.md) for every scope and role, and why.
+- **Modern sign-in.** Microsoft's MSAL library with the Windows account broker, so MFA and Conditional Access work as usual.
+- **Local only.** Templates and the change log stay on your PC under `%LOCALAPPDATA%\WinAdm\`. No telemetry.
+
+## Try it in two minutes
+
+WinAdm starts in **demo mode** with a made-up company, Fabrikam: 240 users, groups and devices. Everything above works there, including onboarding, offboarding and the change log, so you can try every feature without touching a real tenant.
+
+When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/live-mode.md).
+
+## Where it is today
+
+| Area | Demo mode | Your tenant |
+| --- | --- | --- |
+| Search, user card | ✅ | ✅ Entra ID through Microsoft Graph |
+| Quick actions, onboarding, offboarding | ✅ | ✅ Graph for cloud objects, on-prem AD (LDAP) for synced ones. Mailbox steps wait for Exchange |
+| On-premises AD connector | ✅ (simulated) | ✅ |
+| Exchange Online connector | ✅ (simulated) | Coming next |
+| Onboarding templates, JSON export/import | ✅ | ✅ |
+| HR import (CSV, Excel) | ✅ | ✅ |
+| Change log with integrity check | ✅ | ✅ |
+
+The live Entra ID and AD connectors are covered by tests against a simulated Graph API and LDAP directory and have not yet been run against a production tenant or domain controller.
+
+<sub>Images show WinAdm's screens with the built-in Fabrikam demo data.</sub>
+
+---
+
+# For developers
 
 ## Build and run
 
@@ -24,17 +102,17 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 | --- | --- |
 | `src/WinAdm.Core` | Models, interfaces (`IDirectoryProvider`, `IAuthenticator`, `IOperation`, `IAuditLog`) and the search index. No UI, no Microsoft SDKs. |
 | `src/WinAdm.Demo` | Made-up Fabrikam directory and in-memory implementations of the core interfaces. Used in demo mode and tests. |
-| `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`. |
+| `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`, and `GraphDirectoryWriter`, which routes each write to Graph or AD. |
+| `src/WinAdm.ActiveDirectory` | On-prem AD writer over LDAP (`ActiveDirectoryWriter`, `LdapSession`), Kerberos as the logged-on user. |
 | `src/WinAdm.Storage` | Local storage. `SqliteAuditLog` keeps the change log in `%LOCALAPPDATA%\WinAdm\` (`audit-demo.db` in demo mode). |
 | `src/WinAdm.Composition` | Dependency injection for both modes (`AddWinAdm`), minus WPF windows. Tested in `CompositionTests`. |
 | `src/WinAdm.Presentation` | View models (CommunityToolkit.Mvvm). Testable without Windows. |
 | `src/WinAdm.App` | WPF shell: windows, XAML, dependency injection. |
 | `tests/WinAdm.Core.Tests` | xUnit tests for core, demo data and view models. |
 | `tests/WinAdm.Graph.Tests` | Graph connector tests against a fake HTTP handler (no tenant needed). |
+| `tests/WinAdm.ActiveDirectory.Tests` | AD writer tests against an in-memory LDAP fake (no domain controller needed). |
 
-## Onboarding templates
-
-**Templates** in the main window edits onboarding templates; **New user** runs the wizard (template → person → review → create).
+## Onboarding templates: details
 
 - A template sets where the account goes (AD OU or cloud-only), the naming rules for display name, UPN, SAM and mail, default attributes, groups, licenses and mailbox settings (aliases, language, time zone, archive).
 - Naming tokens: `{first}`, `{last}`, `{f}`, `{l}`, `{first:3}`, `{last:5}`. In UPN, SAM and mail, names are lower-cased and accents removed (`Åsa Öberg` → `asa.oberg`). If a name is taken, the same number is added to UPN, SAM and mail (`anna.berg2`, `annber2`).

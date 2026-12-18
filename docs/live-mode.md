@@ -6,8 +6,9 @@ registration's IDs. WinAdm is free and ships without a client ID of its own,
 so every organization uses its own registration and stays in full control of
 it.
 
-Status: the Graph connector is covered by unit tests against a mocked Graph
-API. It has not yet been run against a live tenant.
+Status: the Graph and AD connectors are covered by unit tests against a
+mocked Graph API and an in-memory LDAP directory. Neither has been run against
+a live tenant or domain controller yet.
 
 ## 1. Register the app (once per tenant)
 
@@ -58,6 +59,10 @@ Settings are read in this order, later ones winning:
 | `Entra:ClientId` | — | Application (client) ID. Required in live mode |
 | `Entra:TenantId` | `organizations` | Tenant ID or verified domain. `organizations` lets any work account sign in, which only makes sense for a multi-tenant registration |
 | `Entra:UseBroker` | `true` | Sign in through the Windows account broker (WAM). Set `false` to use the system browser instead |
+| `ActiveDirectory:Enabled` | `true` | Write users and groups synced from AD in AD. When `false`, changes to synced objects are refused with an explanation |
+| `ActiveDirectory:Server` | — | Domain controller or DNS domain. Empty uses the logged-on user's domain |
+| `ActiveDirectory:UseLdaps` | `false` | LDAPS on port 636 instead of LDAP on 389 with Kerberos signing and sealing |
+| `ActiveDirectory:LeaversOu` | — | DN of the OU offboarding moves leavers to, for example `OU=Leavers,DC=corp,DC=example`. Empty skips the step |
 
 If live mode is selected but the settings are incomplete, WinAdm shows what is
 wrong and starts in demo mode.
@@ -72,11 +77,49 @@ wrong and starts in demo mode.
 | User card: groups, licenses, MFA methods, devices | `memberOf`, `licenseDetails`, `authentication/methods`, `registeredDevices` |
 | User card: last sign-in | `signInActivity` (needs Entra ID P1 and a reports role) |
 
-Live mode is **read-only** for now: quick actions, offboarding and the
-new-user wizard are hidden until a Graph/AD writer exists. Onboarding
-templates can still be edited.
+## What live mode writes
 
-A field the signed-in technician may not read (HTTP 403) stays empty instead
-of failing the card. On-premises AD (lockout, forest name) and Exchange Online
-(mailbox) come from their own connectors and are empty in live mode until
-those exist. Group member counts are not loaded in live mode.
+Every change goes to the system that owns the object. A user or group with
+`onPremisesSyncEnabled = true` is written in **on-premises AD**, because Entra
+Connect would overwrite a change made in the cloud. Everything else goes
+through **Microsoft Graph**.
+
+| Change | Cloud-only user or group (Graph) | Synced from AD (LDAP) |
+| --- | --- | --- |
+| Create user | `POST /users`, manager via `manager/$ref` | New user in the template's OU, created disabled, then password set and enabled |
+| Edit attributes | `PATCH /users/{id}` | `department`, `title`, `physicalDeliveryOfficeName`, `mobile`, `manager` |
+| Disable / enable | `accountEnabled` | `userAccountControl` (only the disable bit) |
+| Reset password | `passwordProfile` | `unicodePwd` + `pwdLastSet`, only over a signed and sealed or TLS connection |
+| Unlock | not possible (Entra smart lockout clears by itself) | `lockoutTime = 0` |
+| Sign out everywhere | `revokeSignInSessions` (also for synced users) | — |
+| Group membership | `members/$ref` (dynamic groups are refused) | `member` on the group |
+| Licenses | `assignLicense` (also for synced users) | — |
+| Mail aliases (template) | needs Exchange, refused for now | added to `proxyAddresses` as `smtp:` |
+| Move to leavers OU | not possible | LDAP modify DN, keeping the name |
+
+WinAdm finds AD objects by the SID Entra ID reports
+(`onPremisesSecurityIdentifier`), so a user moved since the last sync is still
+found. It binds as the logged-on Windows user, so it needs a domain-joined PC
+(or `runas /netonly`) and the AD rights in
+[permissions.md](permissions.md#on-premises-active-directory). AD is only
+contacted when a change touches a synced object, and the user card reads the
+AD lockout state of synced users from there.
+
+A user created in AD does not exist in Entra ID until Entra Connect has synced
+it (normally within 30 minutes). Licenses and cloud groups in the template
+therefore fail with "has not synced yet"; the new-user wizard shows what was
+done so they can be added after the sync. AD groups and aliases work straight
+away.
+
+Not yet possible in live mode, since the Exchange Online connector is not
+built: mailbox type, automatic reply, forwarding, mailbox delegates, and the
+template's mailbox language, time zone and archive. These are refused with a
+message pointing to the Exchange admin center, and offboarding skips the
+mailbox steps because live user cards have no mailbox yet.
+
+Errors are translated into something an admin can act on: a 403 from Graph
+names the missing Entra role, and "access denied" from AD points to OU
+delegation and AdminSDHolder-protected accounts.
+
+On-premises Exchange (mailbox) comes from its own connector and is empty in
+live mode until it exists. Group member counts are not loaded in live mode.
