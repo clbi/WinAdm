@@ -5,6 +5,7 @@ using WinAdm.Core.Onboarding;
 using WinAdm.Demo;
 using WinAdm.Graph;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.HrImport;
 using WinAdm.Presentation.ViewModels.Onboarding;
 using WinAdm.Storage;
 
@@ -74,6 +75,12 @@ public static class WinAdmServices
         services.AddSingleton(new OffboardingDefaults(DemoData.LeaversOu));
         services.AddSingleton<OffboardingViewModelFactory>();
         services.AddSingleton<Func<Session, NewUserWizardViewModel>>(sp => session => new NewUserWizardViewModel(
+            sp.GetRequiredService<ITemplateStore>(),
+            sp.GetRequiredService<IDirectoryProvider>(),
+            sp.GetRequiredService<IDirectoryWriter>(),
+            sp.GetRequiredService<OperationRunner>(),
+            session));
+        services.AddSingleton<Func<Session, HrImportViewModel>>(sp => session => new HrImportViewModel(
             sp.GetRequiredService<ITemplateStore>(),
             sp.GetRequiredService<IDirectoryProvider>(),
             sp.GetRequiredService<IDirectoryWriter>(),

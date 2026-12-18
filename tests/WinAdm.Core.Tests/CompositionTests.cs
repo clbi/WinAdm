@@ -48,6 +48,7 @@ public sealed class CompositionTests : IDisposable
         Assert.Equal("Sign in (demo)", main.SignInLabel);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
@@ -66,6 +67,7 @@ public sealed class CompositionTests : IDisposable
         Assert.Null(sp.GetService<IDirectoryWriter>());
         Assert.Null(sp.GetService<OffboardingViewModelFactory>());
         Assert.Null(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.Null(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
     }

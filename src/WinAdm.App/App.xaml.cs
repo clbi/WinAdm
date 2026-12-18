@@ -8,6 +8,7 @@ using WinAdm.Composition;
 using WinAdm.Core.Configuration;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.HrImport;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.App;
@@ -39,7 +40,8 @@ public partial class App : Application
             sp.GetService<OffboardingViewModelFactory>(),
             sp.GetRequiredService<Func<AuditLogWindow>>(),
             sp.GetService<Func<Session, NewUserWizardViewModel>>(),
-            sp.GetRequiredService<Func<TemplatesWindow>>()));
+            sp.GetRequiredService<Func<TemplatesWindow>>(),
+            sp.GetService<Func<Session, HrImportViewModel>>()));
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         var window = _services.GetRequiredService<MainWindow>();

@@ -1,0 +1,90 @@
+<Window x:Class="WinAdm.App.HrImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinAdm · HR import" Width="1200" Height="760" MinWidth="900" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="16">
+        <!-- File and default template -->
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Create many new employees from an HR file" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Margin="0,4,0,12" Opacity="0.7" TextWrapping="Wrap"
+                       Text="Open a CSV or Excel (.xlsx) file. Columns are found by their headers: First name, Last name, Department, Job title, Office, Mobile phone, Manager (UPN or mail), Template. Nothing is created until you press Create." />
+            <DockPanel>
+                <Button DockPanel.Dock="Left" Content="Open file…" Width="110" Click="OpenFile_Click" />
+                <Button DockPanel.Dock="Left" Content="Save sample file…" Margin="8,0,0,0" Click="SaveSample_Click"
+                        ToolTip="A CSV with the column names HR import understands" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="Template for rows without one" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ComboBox Width="240" ItemsSource="{Binding Templates}" SelectedItem="{Binding DefaultTemplate}"
+                              DisplayMemberPath="Name" IsEnabled="{Binding HasPreview}" />
+                </StackPanel>
+                <TextBlock Text="{Binding FilePath}" VerticalAlignment="Center" Margin="12,0" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <TextBlock Text="{Binding ColumnsText}" Margin="0,8,0,0" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Bottom bar -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="{Binding CreateLabel}" MinWidth="140" Click="Create_Click"
+                        Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}" />
+                <Button Content="Save results…" MinWidth="120" Click="SaveResults_Click"
+                        Visibility="{Binding IsDone, Converter={StaticResource BoolToVisibility}}"
+                        ToolTip="CSV with the new accounts and their initial passwords" />
+                <Button Content="Close" Width="90" Margin="8,0,0,0" Click="Close_Click" />
+            </StackPanel>
+            <ProgressBar DockPanel.Dock="Right" Width="120" Height="6" Margin="0,0,12,0" IsIndeterminate="True"
+                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextWrapping="Wrap" Opacity="0.85" />
+        </DockPanel>
+
+        <Grid Margin="0,12,0,0">
+            <!-- Preview -->
+            <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      Visibility="{Binding IsDone, Converter={StaticResource InverseBoolToVisibility}}">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Create" Width="60">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsIncluded, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanCreate}"
+                                          HorizontalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Row" Binding="{Binding RowNumber}" Width="50" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="70" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="170" IsReadOnly="True" />
+                    <DataGridTextColumn Header="UPN" Binding="{Binding UserPrincipalName}" Width="230" IsReadOnly="True" />
+                    <DataGridTextColumn Header="SAM" Binding="{Binding SamAccountName}" Width="90" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Template" Binding="{Binding TemplateName}" Width="150" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Department" Binding="{Binding Department}" Width="110" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Manager" Binding="{Binding Manager}" Width="130" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Issues" Binding="{Binding Issues}" Width="*" IsReadOnly="True">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Results -->
+            <DockPanel Visibility="{Binding IsDone, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding ResultText}" TextWrapping="Wrap" Margin="0,0,0,8" FontWeight="SemiBold" />
+                <DataGrid ItemsSource="{Binding Results}" AutoGenerateColumns="False" IsReadOnly="True"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Row" Binding="{Binding Row.RowNumber}" Width="50" />
+                        <DataGridCheckBoxColumn Header="Done" Binding="{Binding Succeeded, Mode=OneWay}" Width="50" />
+                        <DataGridTextColumn Header="Name" Binding="{Binding Row.DisplayName}" Width="170" />
+                        <DataGridTextColumn Header="UPN" Binding="{Binding Row.Plan.User.UserPrincipalName}" Width="240" />
+                        <DataGridTextColumn Header="Initial password" Binding="{Binding InitialPassword, Mode=OneWay}" Width="150" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="Result" Binding="{Binding Message}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>
