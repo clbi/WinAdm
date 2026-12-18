@@ -62,6 +62,8 @@ Every operation is written to a local, append-only log: who did it, when, to who
 
 ## Try it in two minutes
 
+Download the latest zip from [Releases](https://github.com/clbi/WinAdm/releases), unzip it and run `WinAdm.exe`. No installer or .NET runtime needed. Builds are not code-signed yet, so Windows SmartScreen asks you to confirm the first time.
+
 WinAdm starts in **demo mode** with a made-up company, Fabrikam: 240 users, groups and devices. Everything above works there, including onboarding, offboarding and the change log, so you can try every feature without touching a real tenant.
 
 When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/live-mode.md).
@@ -136,3 +138,11 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 - The change log is append-only. Triggers in the SQLite file refuse UPDATE and DELETE, and each entry is hash-chained to the one before it, so **Check integrity** in the Change log window shows if the file was edited with another tool. Do not add code that edits or removes entries. Search and export (CSV, JSON, JSON Lines, CEF) are described in [docs/change-log.md](docs/change-log.md).
 - Put logic in Core or Presentation, not in XAML code-behind, so it can be tested.
 - UI text is English only.
+
+## Releases
+
+Push a tag such as `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the tests, publishes self-contained single-file builds for win-x64 and win-arm64 and creates a GitHub Release with the notes in `docs/releases/<tag>.md`. Tags below `v1` or with a suffix such as `-beta.1` become pre-releases.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
