@@ -66,6 +66,9 @@ public partial class App : Application
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
         services.AddTransient<AuditLogWindow>();
         services.AddSingleton<Func<AuditLogWindow>>(sp => () => sp.GetRequiredService<AuditLogWindow>());
+        services.AddTransient<SecurityOverviewWindow>();
+        services.AddTransient<LicenseOptimizationWindow>();
+        services.AddSingleton<ReportWindows>();
 
         // Offboarding and the new-user wizard are registered only when the app can write.
         services.AddSingleton(sp => new MainWindow(
@@ -75,6 +78,7 @@ public partial class App : Application
             sp.GetService<Func<Session, NewUserWizardViewModel>>(),
             sp.GetRequiredService<Func<TemplatesWindow>>(),
             sp.GetRequiredService<DevicesViewModelFactory>(),
+            sp.GetRequiredService<ReportWindows>(),
             _switcher!,
             OpenCustomers));
     }
