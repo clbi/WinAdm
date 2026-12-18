@@ -5,6 +5,7 @@ namespace WinAdm.Demo;
 /// <summary>
 /// Made-up directory for a fictional company, generated from a fixed seed so every run looks the same.
 /// Used in demo mode and in tests, since there is no real tenant to test against.
+/// The constants describe the default company, Fabrikam; <see cref="Company"/> describes the one this instance holds.
 /// </summary>
 public sealed class DemoData
 {
@@ -48,7 +49,19 @@ public sealed class DemoData
     private readonly Lock _lock = new();
 
     public DemoData(int userCount = 240, int seed = 4711)
+        : this(DemoCompany.Fabrikam, userCount, seed)
     {
+    }
+
+    public DemoData(DemoCompany company)
+        : this(company, company.UserCount, company.Seed)
+    {
+    }
+
+    public DemoData(DemoCompany company, int userCount, int seed)
+    {
+        Company = company;
+        var domain = company.Domain;
         var random = new Random(seed);
         var now = new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
 
@@ -56,11 +69,11 @@ public sealed class DemoData
         foreach (var (dept, _) in Departments)
         {
             groups.Add(new GroupSummary($"grp-{dept.ToLowerInvariant()}", $"SG-{dept}", DirectorySource.Hybrid, GroupType.Security, null, $"All staff in {dept}", 0));
-            groups.Add(new GroupSummary($"m365-{dept.ToLowerInvariant()}", $"{dept} Team", DirectorySource.EntraId, GroupType.Microsoft365, $"{dept.ToLowerInvariant()}@{Domain}", $"{dept} collaboration", 0));
+            groups.Add(new GroupSummary($"m365-{dept.ToLowerInvariant()}", $"{dept} Team", DirectorySource.EntraId, GroupType.Microsoft365, $"{dept.ToLowerInvariant()}@{domain}", $"{dept} collaboration", 0));
         }
 
         groups.Add(new GroupSummary("grp-vpn", "SG-VPN-Users", DirectorySource.ActiveDirectory, GroupType.Security, null, "Remote access", 0));
-        groups.Add(new GroupSummary("dl-all", "All Staff", DirectorySource.EntraId, GroupType.Distribution, $"all@{Domain}", "Company-wide mail", 0));
+        groups.Add(new GroupSummary("dl-all", "All Staff", DirectorySource.EntraId, GroupType.Distribution, $"all@{domain}", "Company-wide mail", 0));
 
         var members = groups.ToDictionary(g => g.Id, _ => 0);
         var users = new List<UserSummary>();
@@ -84,7 +97,7 @@ public sealed class DemoData
             var cloudOnly = random.NextDouble() < 0.1;
             var source = cloudOnly ? DirectorySource.EntraId : DirectorySource.Hybrid;
             var enabled = random.NextDouble() > 0.05;
-            var upn = $"{first}.{last}{(sam == baseSam ? "" : sam[baseSam.Length..])}@{Domain}".ToLowerInvariant();
+            var upn = $"{first}.{last}{(sam == baseSam ? "" : sam[baseSam.Length..])}@{domain}".ToLowerInvariant();
             var user = new UserSummary($"usr-{i:D4}", $"{first} {last}", source, upn, cloudOnly ? null : sam, upn, dept, title, enabled);
             users.Add(user);
 
@@ -117,7 +130,7 @@ public sealed class DemoData
             };
 
             var userDevices = new List<DeviceSummary>();
-            var laptop = new DeviceSummary($"dev-{i:D4}-pc", $"FAB-PC-{i:D4}", cloudOnly ? DirectorySource.EntraId : DirectorySource.Hybrid,
+            var laptop = new DeviceSummary($"dev-{i:D4}-pc", $"{company.DevicePrefix}-PC-{i:D4}", cloudOnly ? DirectorySource.EntraId : DirectorySource.Hybrid,
                 "Windows 11 Enterprise", upn, random.NextDouble() > 0.08, now.AddHours(-random.Next(1, 24 * 20)));
             userDevices.Add(laptop);
             if (random.NextDouble() < 0.5)
@@ -133,7 +146,7 @@ public sealed class DemoData
 
             _details[user.Id] = new UserDetails(
                 user,
-                cloudOnly ? null : $"CN={first} {last},OU={dept},OU=Users,OU=Fabrikam,DC=corp,DC=fabrikam,DC=example",
+                cloudOnly ? null : $"CN={first} {last},OU={dept},{company.UsersOu}",
                 Manager: null,
                 Office: random.NextDouble() < 0.5 ? "Stockholm" : "Gothenburg",
                 MobilePhone: $"+46 70 {random.Next(100, 999)} {random.Next(10, 99)} {random.Next(10, 99)}",
@@ -144,7 +157,7 @@ public sealed class DemoData
                 Groups: userGroups,
                 Licenses: licenses,
                 MfaMethods: mfa,
-                Mailbox: new MailboxInfo(upn, [$"smtp:{sam}@{Domain}"], enabled ? "UserMailbox" : "SharedMailbox", !enabled, null),
+                Mailbox: new MailboxInfo(upn, [$"smtp:{sam}@{domain}"], enabled ? "UserMailbox" : "SharedMailbox", !enabled, null),
                 Devices: userDevices);
         }
 
@@ -155,6 +168,9 @@ public sealed class DemoData
 
         _devices = devices;
     }
+
+    /// <summary>The made-up customer this directory belongs to.</summary>
+    public DemoCompany Company { get; }
 
     /// <summary>Licenses the demo tenant owns, for assigning in onboarding and quick actions.</summary>
     public static IReadOnlyList<License> AvailableLicenses { get; } = [E3, F3, EmsE5];

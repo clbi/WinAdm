@@ -1,6 +1,6 @@
 # Scheduled actions and custom scripts
 
-Both features keep everything on the admin's computer. There is no server or service.
+Both features keep everything on the admin's computer. There is no server or service. With several customers (see [customers.md](customers.md)), each customer has its own scripts and schedule, and every customer window that is signed in runs its own due actions.
 
 ## Custom PowerShell scripts
 

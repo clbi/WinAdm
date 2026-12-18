@@ -1,0 +1,85 @@
+<Window x:Class="WinAdm.App.CustomersWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinAdm · Customers" Width="860" Height="560" MinWidth="700" MinHeight="460"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,10,0,4" />
+            <Setter Property="Opacity" Value="0.8" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Customer list -->
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Customers" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button Content="New" Command="{Binding NewCommand}" Margin="0,0,8,0" />
+                <Button Content="Open" Command="{Binding OpenCommand}" Margin="0,0,8,0" ToolTip="Switch to this customer" />
+                <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip="Remove the customer from this PC. Nothing changes in its tenant." />
+            </WrapPanel>
+            <ListBox ItemsSource="{Binding Switcher.Profiles}" SelectedItem="{Binding Selected}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,4">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            <TextBlock Opacity="0.7" FontSize="12">
+                                <Run Text="{Binding Mode, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding TenantId, Mode=OneWay, TargetNullValue=built-in data}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Editor -->
+        <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding EditorTitle}" FontSize="16" FontWeight="SemiBold" />
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveCommand}" IsDefault="True" MinWidth="90" />
+                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" VerticalAlignment="Center" />
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="What you call this customer in the menu" />
+
+                    <TextBlock Text="Connection" Style="{StaticResource FieldLabel}" />
+                    <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Width="160" HorizontalAlignment="Left" />
+
+                    <StackPanel Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Tenant ID or domain" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding TenantId, UpdateSourceTrigger=PropertyChanged}" ToolTip="Directory (tenant) ID or a verified domain such as contoso.com" />
+                        <TextBlock Text="Application (client) ID" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" ToolTip="From the WinAdm app registration in the customer's tenant (scripts/New-WinAdmAppRegistration.ps1)" />
+                        <CheckBox Content="Sign in with the Windows account broker" IsChecked="{Binding UseBroker}" Margin="0,10,0,0"
+                                  ToolTip="Clear to sign in through the system browser instead" />
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsLive, Converter={StaticResource InverseBoolToVisibility}}">
+                        <TextBlock Text="Demo company" Style="{StaticResource FieldLabel}" />
+                        <ComboBox ItemsSource="{Binding DemoCompanies}" SelectedValue="{Binding DemoCompany}"
+                                  SelectedValuePath="Key" DisplayMemberPath="Value" Width="220" HorizontalAlignment="Left" />
+                    </StackPanel>
+
+                    <TextBlock Text="AD forest or domain controller (optional)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding ForestName, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="The customer's on-premises forest or a DC, such as corp.contoso.com. Empty uses the domain you are logged on to." />
+                    <CheckBox Content="Use LDAPS (port 636)" IsChecked="{Binding UseLdaps}" Margin="0,10,0,0" />
+                    <TextBlock Text="Leavers OU (optional)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding LeaversOu, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Where offboarding moves this customer's leavers, such as OU=Leavers,DC=corp,DC=contoso,DC=com. Empty skips the step." />
+
+                    <TextBlock Margin="0,16,0,0" Opacity="0.7" TextWrapping="Wrap"
+                               Text="Customers are stored on this PC only. Each one keeps its own sign-in, change log and templates, so you can switch between them from the menu in the top bar without signing in again." />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

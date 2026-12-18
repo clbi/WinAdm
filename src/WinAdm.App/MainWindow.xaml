@@ -26,6 +26,15 @@
         <Border DockPanel.Dock="Top" Padding="16,10" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
             <DockPanel>
                 <TextBlock Text="WinAdm" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <!-- Customer menu: DataContext is the shared CustomerSwitcherViewModel, set in code -->
+                <StackPanel x:Name="CustomerBar" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
+                    <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" DisplayMemberPath="Name"
+                              MinWidth="220" ToolTip="Switch customer. Customers you have opened stay signed in." />
+                    <Button Content="Customers…" Margin="8,0,0,0" Click="OpenCustomers_Click" ToolTip="Add, edit or remove customers" />
+                    <TextBlock Text="{Binding ErrorText}" Margin="12,0,0,0" VerticalAlignment="Center" MaxWidth="320"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding ErrorText}"
+                               Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" Margin="0,0,12,0" Opacity="0.8" />
                     <!-- Role: a picker in demo mode so each role can be tried, otherwise a label -->
