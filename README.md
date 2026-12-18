@@ -141,7 +141,7 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 
 ## Releases
 
-Push a tag such as `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the tests, publishes self-contained single-file builds for win-x64 and win-arm64 and creates a GitHub Release with the notes in `docs/releases/<tag>.md`. Tags below `v1` or with a suffix such as `-beta.1` become pre-releases.
+Push a tag such as `v0.2.0`, or run the **Release** workflow from the Actions tab with the tag name, and [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the tests, publishes self-contained single-file builds for win-x64 and win-arm64 and creates a GitHub Release with the notes in `docs/releases/<tag>.md`. Tags below `v1` or with a suffix such as `-beta.1` become pre-releases.
 
 ## License
 

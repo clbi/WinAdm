@@ -1,12 +1,19 @@
 name: Release
 
-# Push a tag such as v0.1.0 to build WinAdm and publish a GitHub Release.
+# Push a tag such as v0.1.0, or run this workflow from the Actions tab with a
+# tag name, to build WinAdm and publish a GitHub Release. A manual run creates
+# the tag on the commit it runs on.
 # Release notes come from docs/releases/<tag>.md. Tags below v1 and tags with
 # a suffix (v1.2.0-beta.1) are published as pre-releases.
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release, for example v0.1.0'
+        required: true
 
 permissions:
   contents: write
@@ -24,8 +31,11 @@ jobs:
       - name: Read version from tag
         id: version
         shell: pwsh
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:TAG
+          if ($tag -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Not a version tag: $tag" }
           $version = $tag.TrimStart('v')
           $numeric = ($version -split '-')[0]
           $pre = ($version -like '*-*') -or ($numeric.StartsWith('0.'))
@@ -71,6 +81,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: WinAdm ${{ steps.version.outputs.tag }}
           body_path: ${{ steps.version.outputs.notes }}
           prerelease: ${{ steps.version.outputs.prerelease }}
