@@ -8,6 +8,7 @@ using WinAdm.Core.Configuration;
 using WinAdm.Core.Profiles;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Customers;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
@@ -59,6 +60,7 @@ public partial class App : Application
     private void AddWindows(IServiceCollection services, ConnectionProfile profile)
     {
         services.AddSingleton<IOperationDialogs, WpfOperationDialogs>();
+        services.AddSingleton<ITypedConfirmation, WpfTypedConfirmation>();
         services.AddSingleton<IFileSaveDialog, WpfFileSaveDialog>();
         services.AddTransient<TemplatesWindow>();
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
@@ -72,6 +74,7 @@ public partial class App : Application
             sp.GetRequiredService<Func<AuditLogWindow>>(),
             sp.GetService<Func<Session, NewUserWizardViewModel>>(),
             sp.GetRequiredService<Func<TemplatesWindow>>(),
+            sp.GetRequiredService<DevicesViewModelFactory>(),
             _switcher!,
             OpenCustomers));
     }

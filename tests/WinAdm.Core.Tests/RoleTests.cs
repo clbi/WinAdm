@@ -20,7 +20,7 @@ public class RolePolicyTests
     public void Service_desk_can_reset_unlock_and_sign_out_but_not_change_access()
     {
         Assert.Equal(
-            [AppPermission.ResetPassword, AppPermission.UnlockAccount, AppPermission.RevokeSessions],
+            [AppPermission.ResetPassword, AppPermission.UnlockAccount, AppPermission.RevokeSessions, AppPermission.SyncDevice, AppPermission.LockDevice, AppPermission.ViewBitLockerKey],
             RolePolicy.PermissionsOf(AppRole.ServiceDesk));
     }
 

@@ -2,11 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using WinAdm.ActiveDirectory;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
+using WinAdm.Core.Devices;
 using WinAdm.Core.Onboarding;
 using WinAdm.Core.Profiles;
 using WinAdm.Demo;
 using WinAdm.Graph;
+using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
 using WinAdm.Storage;
 
@@ -69,6 +72,17 @@ public static class WinAdmServices
             sp.GetRequiredService<IAuthenticator>(), sp.GetRequiredService<IDirectoryProvider>(), sp.GetService<QuickActionsViewModel>(), sp.GetRequiredService<AccessViewModel>()));
         services.AddTransient<TemplatesViewModel>();
         services.AddTransient<AuditLogViewModel>();
+
+        // Intune devices: the list, BitLocker keys, LAPS and remote actions (sync, lock, retire, wipe).
+        // The window hides remote actions when no IDeviceActions is registered.
+        services.AddSingleton(sp => new DevicesViewModelFactory(
+            sp.GetRequiredService<IDeviceInventory>(),
+            sp.GetRequiredService<OperationRunner>(),
+            sp.GetRequiredService<IOperationDialogs>(),
+            sp.GetRequiredService<ITypedConfirmation>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<IDeviceActions>(),
+            sp.GetRequiredService<AccessViewModel>()));
         return services;
     }
 
@@ -87,6 +101,9 @@ public static class WinAdmServices
             return store;
         });
         services.AddSingleton<IOnboardingCatalog, DemoOnboardingCatalog>();
+        services.AddSingleton<DemoDeviceManagement>();
+        services.AddSingleton<IDeviceInventory>(sp => sp.GetRequiredService<DemoDeviceManagement>());
+        services.AddSingleton<IDeviceActions>(sp => sp.GetRequiredService<DemoDeviceManagement>());
 
         services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
         AddWriteFeatures(services, company.LeaversOu);
@@ -126,6 +143,9 @@ public static class WinAdmServices
 
         services.AddSingleton<IDirectoryWriter>(sp => new GraphDirectoryWriter(
             sp.GetRequiredService<Microsoft.Graph.GraphServiceClient>(), sp.GetService<IOnPremisesDirectory>()));
+        services.AddSingleton<GraphDeviceManagement>();
+        services.AddSingleton<IDeviceInventory>(sp => sp.GetRequiredService<GraphDeviceManagement>());
+        services.AddSingleton<IDeviceActions>(sp => sp.GetRequiredService<GraphDeviceManagement>());
         AddWriteFeatures(services, string.IsNullOrWhiteSpace(ad.LeaversOu) ? null : ad.LeaversOu.Trim());
 
         // Until the live catalog exists, the template editor offers groups only; OUs, licenses and domains are typed in.

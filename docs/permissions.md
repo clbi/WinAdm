@@ -65,9 +65,20 @@ User.ReadWrite.All LicenseAssignment.ReadWrite.All
 
 Deliberately **not** requested in the MVP: `Directory.ReadWrite.All`,
 `Directory.AccessAsUser.All`, `RoleManagement.*`, `User.DeleteRestore.All`
-(offboarding disables, it does not delete), `UserAuthenticationMethod.ReadWrite.All`
-(MFA reset is phase 2), `DeviceManagement*` (Intune is phase 2),
-`BitlockerKey.Read.All` and `DeviceLocalCredential.Read.All` (phase 2).
+(offboarding disables, it does not delete) and `UserAuthenticationMethod.ReadWrite.All`
+(MFA reset is phase 2).
+
+### Added in phase 2: Intune and devices
+
+| Scope | Admin consent | Used by |
+| --- | --- | --- |
+| `DeviceManagementManagedDevices.Read.All` | Yes | Devices window: the user's Intune devices, compliance, model, serial, last sync |
+| `DeviceManagementManagedDevices.PrivilegedOperations.All` | Yes | Devices window: sync, remote lock, retire, wipe |
+| `BitlockerKey.Read.All` | Yes | Devices window: show a BitLocker recovery key (`BitlockerKey.ReadBasic.All` only lists key IDs, which is not enough) |
+| `DeviceLocalCredential.Read.All` | Yes | Devices window: show the Windows LAPS password (`DeviceLocalCredential.ReadBasic.All` only shows metadata) |
+
+The setup script requests these together with the MVP scopes. Details and
+roles are in [8. Intune and devices](#8-intune-and-devices-phase-2).
 
 `User.ReadWrite.All` is the one broad scope left. It is needed because Graph
 has no narrower scope for creating users. If onboarding is later restricted to
@@ -228,6 +239,41 @@ machine. It needs **no** Graph scope or role. (Reading Entra's own audit log,
 `AuditLog.Read.All` on `directoryAudits`, is a phase 2 feature and already
 covered by the MVP scope list.)
 
+### 8. Intune and devices (phase 2)
+
+The *Manage devices…* button on the user card opens the user's Intune devices.
+
+| Feature | Graph call | Scope | Least-privileged role |
+| --- | --- | --- | --- |
+| List the user's devices, compliance and details | `GET /users/{id}/managedDevices` | `DeviceManagementManagedDevices.Read.All` | **Intune** role with *Managed devices: Read* (built-in *Help Desk Operator* or *Read Only Operator*) |
+| Sync | `POST /deviceManagement/managedDevices/{id}/syncDevice` | `DeviceManagementManagedDevices.PrivilegedOperations.All` | Intune *Help Desk Operator* (remote task *Sync devices*) |
+| Remote lock (iOS, iPadOS, Android, macOS) | `POST …/remoteLock` | same | Intune *Help Desk Operator* (remote task *Remote lock*) |
+| Retire | `POST …/retire` | same | Intune *Help Desk Operator* (remote task *Retire*) |
+| Wipe | `POST …/wipe` with `keepEnrollmentData`, `keepUserData` | same | Intune *Help Desk Operator* (remote task *Wipe*), or Intune Administrator |
+| List BitLocker key IDs | `GET /informationProtection/bitlocker/recoveryKeys?$filter=deviceId eq '{entraDeviceId}'` | `BitlockerKey.Read.All` | **Helpdesk Administrator**, Cloud Device Administrator, Security Reader or Global Reader |
+| Show a BitLocker recovery key | `GET /informationProtection/bitlocker/recoveryKeys/{id}?$select=key` | `BitlockerKey.Read.All` | **Helpdesk Administrator** or Cloud Device Administrator (readers see the ID, not the key) |
+| Show the Windows LAPS password | `GET /directory/deviceLocalCredentials/{entraDeviceId}?$select=credentials` | `DeviceLocalCredential.Read.All` | **Cloud Device Administrator** or Intune Administrator |
+
+Notes:
+
+- BitLocker and LAPS reads must send the `ocp-client-name` and
+  `ocp-client-version` headers. WinAdm sends `WinAdm` and its version, so the
+  tenant's own audit log (*Read BitLocker key*, *Recover device local
+  administrator password*) shows which app read the secret.
+- WinAdm also writes every key or password view to its own change log
+  (*View BitLocker recovery key*, *View local admin password (LAPS)*), with
+  the device and key ID but never the secret.
+- Retire and wipe ask the technician to type the device name. Wipe is
+  refused on personal devices (Intune ownership *Personal*); use retire there.
+- Intune cannot remote-lock Windows devices, so the Lock button is hidden for
+  them.
+- Intune role assignments are made in the Intune admin center under *Tenant
+  administration > Roles*. An Entra role is not enough for the remote actions
+  unless it is Intune Administrator or Global Administrator.
+- Which buttons a technician sees also depends on their WinAdm role; see
+  [roles.md](roles.md).
+- Not yet verified against a live tenant, like the rest of this document.
+
 ## Recommended role bundles for organizations
 
 | Persona | Entra roles | Exchange | AD |
@@ -347,6 +393,9 @@ release (no test environment exists yet):
 ## Sources
 
 - [Microsoft Graph permissions reference](https://learn.microsoft.com/graph/permissions-reference)
+- [Get deviceLocalCredentialInfo](https://learn.microsoft.com/graph/api/devicelocalcredentialinfo-get) — `DeviceLocalCredential.Read.All`, `ocp-client-name` header
+- [Get bitlockerRecoveryKey](https://learn.microsoft.com/graph/api/bitlockerrecoverykey-get) — `BitlockerKey.Read.All`, roles that can read the key
+- [managedDevice: wipe](https://learn.microsoft.com/graph/api/intune-devices-manageddevice-wipe) — `DeviceManagementManagedDevices.PrivilegedOperations.All`
 - [user: revokeSignInSessions](https://learn.microsoft.com/graph/api/user-revokesigninsessions) — least privileged `User.RevokeSessions.All`
 - [List authentication methods](https://learn.microsoft.com/graph/api/authentication-list-methods) — roles Global Reader, Authentication Administrator, Privileged Authentication Administrator
 - [New Graph permissions for user accounts (Office 365 IT Pros, Feb 2025)](https://office365itpros.com/2025/02/04/graph-permissions-for-user-accounts/)
