@@ -68,12 +68,13 @@ When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/
 | Area | Demo mode | Your tenant |
 | --- | --- | --- |
 | Search, user card | ✅ | ✅ Entra ID through Microsoft Graph |
-| Quick actions, onboarding, offboarding | ✅ | Coming next |
-| On-premises AD and Exchange Online connectors | ✅ (simulated) | Coming next |
+| Quick actions, onboarding, offboarding | ✅ | ✅ Graph for cloud objects, on-prem AD (LDAP) for synced ones. Mailbox steps wait for Exchange |
+| On-premises AD connector | ✅ (simulated) | ✅ |
+| Exchange Online connector | ✅ (simulated) | Coming next |
 | Onboarding templates | ✅ | ✅ |
 | Change log with integrity check | ✅ | ✅ |
 
-The live Entra ID connector is covered by tests against a simulated Graph API and has not yet been run against a production tenant.
+The live Entra ID and AD connectors are covered by tests against a simulated Graph API and LDAP directory and have not yet been run against a production tenant or domain controller.
 
 <sub>Images show WinAdm's screens with the built-in Fabrikam demo data.</sub>
 
@@ -99,13 +100,15 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 | --- | --- |
 | `src/WinAdm.Core` | Models, interfaces (`IDirectoryProvider`, `IAuthenticator`, `IOperation`, `IAuditLog`) and the search index. No UI, no Microsoft SDKs. |
 | `src/WinAdm.Demo` | Made-up Fabrikam directory and in-memory implementations of the core interfaces. Used in demo mode and tests. |
-| `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`. |
+| `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`, and `GraphDirectoryWriter`, which routes each write to Graph or AD. |
+| `src/WinAdm.ActiveDirectory` | On-prem AD writer over LDAP (`ActiveDirectoryWriter`, `LdapSession`), Kerberos as the logged-on user. |
 | `src/WinAdm.Storage` | Local storage. `SqliteAuditLog` keeps the change log in `%LOCALAPPDATA%\WinAdm\` (`audit-demo.db` in demo mode). |
 | `src/WinAdm.Composition` | Dependency injection for both modes (`AddWinAdm`), minus WPF windows. Tested in `CompositionTests`. |
 | `src/WinAdm.Presentation` | View models (CommunityToolkit.Mvvm). Testable without Windows. |
 | `src/WinAdm.App` | WPF shell: windows, XAML, dependency injection. |
 | `tests/WinAdm.Core.Tests` | xUnit tests for core, demo data and view models. |
 | `tests/WinAdm.Graph.Tests` | Graph connector tests against a fake HTTP handler (no tenant needed). |
+| `tests/WinAdm.ActiveDirectory.Tests` | AD writer tests against an in-memory LDAP fake (no domain controller needed). |
 
 ## Onboarding templates: details
 

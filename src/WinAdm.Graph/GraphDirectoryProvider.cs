@@ -17,9 +17,10 @@ namespace WinAdm.Graph;
 /// <summary>
 /// Reads Entra ID through Microsoft Graph with the technician's delegated token.
 /// Scopes and roles per field are listed in docs/permissions.md. Anything the technician may not read
-/// (403) is left empty instead of failing the whole user card.
+/// (403) is left empty instead of failing the whole user card. When an AD connection is given, the lockout state of
+/// synced users is read from AD, since Entra ID does not know it.
 /// </summary>
-public sealed class GraphDirectoryProvider(GraphServiceClient graph) : IDirectoryProvider
+public sealed class GraphDirectoryProvider(GraphServiceClient graph, IOnPremisesDirectory? activeDirectory = null) : IDirectoryProvider
 {
     private const int PageSize = 999;
 
@@ -29,7 +30,7 @@ public sealed class GraphDirectoryProvider(GraphServiceClient graph) : IDirector
     internal static readonly string[] UserDetailFields =
     [
         .. UserListFields, "officeLocation", "mobilePhone", "lastPasswordChangeDateTime",
-        "onPremisesDistinguishedName", "onPremisesProvisioningErrors",
+        "onPremisesDistinguishedName", "onPremisesProvisioningErrors", "onPremisesSecurityIdentifier",
     ];
 
     internal static readonly string[] GroupFields =
@@ -92,8 +93,11 @@ public sealed class GraphDirectoryProvider(GraphServiceClient graph) : IDirector
         var devices = OrEmpty(() => ReadAllAsync<DirectoryObjectBase, DirectoryObjectCollectionResponse>(
             graph.Users[userId].RegisteredDevices.GetAsync(r => r.QueryParameters.Top = PageSize, cancellationToken), cancellationToken));
         var lastSignIn = GetLastSignInAsync(userId, cancellationToken);
+        var lockedOut = activeDirectory is not null && user.OnPremisesSyncEnabled == true && user.OnPremisesSecurityIdentifier is { Length: > 0 } sid
+            ? activeDirectory.IsLockedOutAsync(new OnPremisesObject(sid, user.OnPremisesDistinguishedName), cancellationToken)
+            : Task.FromResult<bool?>(null);
 
-        await Task.WhenAll(memberOf, licenses, methods, devices, lastSignIn).ConfigureAwait(false);
+        await Task.WhenAll(memberOf, licenses, methods, devices, lastSignIn, lockedOut).ConfigureAwait(false);
 
         var summary = (UserSummary)ToSummary(user);
         return new UserDetails(
@@ -102,7 +106,7 @@ public sealed class GraphDirectoryProvider(GraphServiceClient graph) : IDirector
             Manager: (user.Manager as GraphUser)?.DisplayName,
             Office: user.OfficeLocation,
             MobilePhone: user.MobilePhone,
-            LockedOut: false, // Entra smart lockout is not readable through Graph; the AD connector fills this in.
+            LockedOut: await lockedOut.ConfigureAwait(false) ?? false, // Entra smart lockout is not readable through Graph; AD lockout is.
             PasswordLastSet: user.LastPasswordChangeDateTime,
             LastSignIn: await lastSignIn.ConfigureAwait(false),
             SyncStatus: ToSyncStatus(user),
