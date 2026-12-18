@@ -1,0 +1,79 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build WinAdm and publish a GitHub Release.
+# Release notes come from docs/releases/<tag>.md. Tags below v1 and tags with
+# a suffix (v1.2.0-beta.1) are published as pre-releases.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Read version from tag
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $numeric = ($version -split '-')[0]
+          $pre = ($version -like '*-*') -or ($numeric.StartsWith('0.'))
+          $notes = "docs/releases/$tag.md"
+          if (-not (Test-Path $notes)) { throw "Missing release notes: $notes" }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "numeric=$numeric" >> $env:GITHUB_OUTPUT
+          "prerelease=$($pre.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "notes=$notes" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test WinAdm.slnx -c Release
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($rid in 'win-x64', 'win-arm64') {
+            $out = "publish/$rid"
+            dotnet publish src/WinAdm.App/WinAdm.App.csproj -c Release -r $rid `
+              --self-contained true `
+              -p:PublishSingleFile=true `
+              -p:IncludeNativeLibrariesForSelfExtract=true `
+              -p:EnableCompressionInSingleFile=true `
+              -p:DebugType=none `
+              -p:Version=${{ steps.version.outputs.version }} `
+              -p:FileVersion=${{ steps.version.outputs.numeric }}.0 `
+              -p:AssemblyVersion=${{ steps.version.outputs.numeric }}.0 `
+              -o $out
+            if ($LASTEXITCODE -ne 0) { throw "publish failed for $rid" }
+            Copy-Item LICENSE, README.md $out
+            New-Item -ItemType Directory -Force "$out/scripts" | Out-Null
+            Copy-Item scripts/* "$out/scripts"
+            Compress-Archive -Path "$out/*" -DestinationPath "dist/WinAdm-${{ steps.version.outputs.version }}-$rid.zip"
+          }
+          Get-ChildItem dist/*.zip | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: WinAdm ${{ steps.version.outputs.tag }}
+          body_path: ${{ steps.version.outputs.notes }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
