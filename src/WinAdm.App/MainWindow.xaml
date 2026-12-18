@@ -28,10 +28,20 @@
                 <TextBlock Text="WinAdm" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" Margin="0,0,12,0" Opacity="0.8" />
+                    <!-- Role: a picker in demo mode so each role can be tried, otherwise a label -->
+                    <StackPanel Orientation="Horizontal" DataContext="{Binding Access}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                ToolTip="Your role in WinAdm decides which actions are shown. Entra and AD permissions still apply.">
+                        <TextBlock Text="Role:" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.8" />
+                        <ComboBox ItemsSource="{Binding RoleOptions}" SelectedItem="{Binding SelectedRoleOption}" MinWidth="130"
+                                  Visibility="{Binding CanSwitchRole, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding RoleName}" VerticalAlignment="Center" FontWeight="SemiBold"
+                                   Visibility="{Binding CanSwitchRole, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
                     <Button Content="New user" Margin="0,0,8,0" Click="OpenNewUser_Click" IsEnabled="{Binding IsSignedIn}"
-                            Visibility="{Binding CanWrite, Converter={StaticResource BoolToVisibility}}"
+                            Visibility="{Binding CanCreateUsers, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Create a new employee from an onboarding template" />
                     <Button Content="Templates" Margin="0,0,8,0" Click="OpenTemplates_Click" IsEnabled="{Binding IsSignedIn}"
+                            Visibility="{Binding CanEditTemplates, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Edit onboarding templates" />
                     <Button Content="Change log" Margin="0,0,8,0" Click="OpenChangeLog_Click" ToolTip="Everything WinAdm has changed" />
                     <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}"
@@ -82,17 +92,23 @@
             <DockPanel Grid.Column="2">
             <Border DockPanel.Dock="Top" DataContext="{Binding QuickActions}" Padding="0,0,0,12" Margin="0,0,0,12"
                     BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                    Visibility="{Binding HasUser, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    Visibility="{Binding ShowActionBar, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <WrapPanel>
-                    <Button Content="Reset password" Command="{Binding ResetPasswordCommand}" Margin="0,0,4,6" />
-                    <CheckBox Content="Must change at next sign-in" IsChecked="{Binding MustChangePassword}" VerticalAlignment="Center" Margin="0,0,16,6" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding ShowResetPassword, Converter={StaticResource BoolToVisibility}}">
+                        <Button Content="Reset password" Command="{Binding ResetPasswordCommand}" Margin="0,0,4,6" />
+                        <CheckBox Content="Must change at next sign-in" IsChecked="{Binding MustChangePassword}" VerticalAlignment="Center" Margin="0,0,16,6" />
+                    </StackPanel>
                     <Button Content="Unlock" Command="{Binding UnlockCommand}" Margin="0,0,8,6"
-                            Visibility="{Binding CanUnlock, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="{Binding ToggleEnabledLabel}" Command="{Binding ToggleEnabledCommand}" Margin="0,0,8,6" />
-                    <Button Content="Sign out everywhere" Command="{Binding RevokeSessionsCommand}" Margin="0,0,16,6" />
-                    <ComboBox ItemsSource="{Binding GroupsToAdd}" SelectedItem="{Binding SelectedGroupToAdd}" DisplayMemberPath="DisplayName"
-                              MinWidth="180" Margin="0,0,4,6" ToolTip="Group to add the user to" />
-                    <Button Content="Add to group" Command="{Binding AddToGroupCommand}" Margin="0,0,0,6" />
+                            Visibility="{Binding ShowUnlock, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="{Binding ToggleEnabledLabel}" Command="{Binding ToggleEnabledCommand}" Margin="0,0,8,6"
+                            Visibility="{Binding ShowToggleEnabled, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Sign out everywhere" Command="{Binding RevokeSessionsCommand}" Margin="0,0,16,6"
+                            Visibility="{Binding ShowRevokeSessions, Converter={StaticResource BoolToVisibility}}" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding ShowGroupMembership, Converter={StaticResource BoolToVisibility}}">
+                        <ComboBox ItemsSource="{Binding GroupsToAdd}" SelectedItem="{Binding SelectedGroupToAdd}" DisplayMemberPath="DisplayName"
+                                  MinWidth="180" Margin="0,0,4,6" ToolTip="Group to add the user to" />
+                        <Button Content="Add to group" Command="{Binding AddToGroupCommand}" Margin="0,0,0,6" />
+                    </StackPanel>
                 </WrapPanel>
             </Border>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -102,7 +118,7 @@
                             <StackPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Offboard…"
-                                            Visibility="{Binding DataContext.CanWrite, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
+                                            Visibility="{Binding DataContext.CanOffboard, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
                                             Click="Offboard_Click" ToolTip="Disable, sign out and clean up this user, with a review before anything runs" />
                                 <StackPanel Orientation="Horizontal">
                                     <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource AccentFillColorDefaultBrush}">
@@ -148,7 +164,8 @@
                                             <DockPanel Margin="0,1">
                                                 <Button DockPanel.Dock="Right" Content="Remove" Padding="8,0" FontSize="11"
                                                         Command="{Binding DataContext.QuickActions.RemoveFromGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding Group}" />
+                                                        CommandParameter="{Binding Group}"
+                                                        Visibility="{Binding DataContext.QuickActions.ShowGroupMembership, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                                                 <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
                                             </DockPanel>
                                         </DataTemplate>
