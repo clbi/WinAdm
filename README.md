@@ -74,6 +74,8 @@ When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/
 | Exchange Online connector | ✅ (simulated) | Coming next |
 | Onboarding templates | ✅ | ✅ |
 | Change log with integrity check | ✅ | ✅ |
+| Security overview (no MFA, inactive, privileged roles, expired passwords, risky sign-ins) | ✅ | ✅ Graph; sections that need a role or Entra ID P1/P2 show a warning instead |
+| License optimization (unused seats, cost per month, CSV export) | ✅ | ✅ Graph; prices are editable estimates |
 
 The live Entra ID and AD connectors are covered by tests against a simulated Graph API and LDAP directory and have not yet been run against a production tenant or domain controller.
 
