@@ -8,18 +8,18 @@ namespace WinAdm.App;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
-    private readonly OffboardingViewModelFactory _offboarding;
+    private readonly OffboardingViewModelFactory? _offboarding;
     private readonly Func<AuditLogWindow> _createChangeLog;
-    private readonly Func<Session, NewUserWizardViewModel> _createWizard;
+    private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
 
     public MainWindow(
         MainViewModel viewModel,
-        OffboardingViewModelFactory offboarding,
+        OffboardingViewModelFactory? offboarding,
         Func<AuditLogWindow> createChangeLog,
-        Func<Session, NewUserWizardViewModel> createWizard,
+        Func<Session, NewUserWizardViewModel>? createWizard,
         Func<TemplatesWindow> createTemplates)
     {
         InitializeComponent();
@@ -32,7 +32,7 @@ public partial class MainWindow : Window
 
     private void OpenNewUser_Click(object sender, RoutedEventArgs e)
     {
-        if (_viewModel.Session is not { } session)
+        if (_createWizard is null || _viewModel.Session is not { } session)
         {
             return;
         }
@@ -74,7 +74,7 @@ public partial class MainWindow : Window
 
     private void Offboard_Click(object sender, RoutedEventArgs e)
     {
-        if (_viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
+        if (_offboarding is null || _viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
         {
             return;
         }

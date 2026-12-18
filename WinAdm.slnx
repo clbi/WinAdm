@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/WinAdm.App/WinAdm.App.csproj" />
+    <Project Path="src/WinAdm.Composition/WinAdm.Composition.csproj" />
     <Project Path="src/WinAdm.Core/WinAdm.Core.csproj" />
     <Project Path="src/WinAdm.Demo/WinAdm.Demo.csproj" />
     <Project Path="src/WinAdm.Graph/WinAdm.Graph.csproj" />

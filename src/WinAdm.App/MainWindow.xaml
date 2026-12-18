@@ -29,11 +29,12 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" Margin="0,0,12,0" Opacity="0.8" />
                     <Button Content="New user" Margin="0,0,8,0" Click="OpenNewUser_Click" IsEnabled="{Binding IsSignedIn}"
+                            Visibility="{Binding CanWrite, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Create a new employee from an onboarding template" />
                     <Button Content="Templates" Margin="0,0,8,0" Click="OpenTemplates_Click" IsEnabled="{Binding IsSignedIn}"
                             ToolTip="Edit onboarding templates" />
                     <Button Content="Change log" Margin="0,0,8,0" Click="OpenChangeLog_Click" ToolTip="Everything WinAdm has changed" />
-                    <Button Content="Sign in (demo)" Command="{Binding SignInCommand}"
+                    <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}"
                             Visibility="{Binding IsSignedIn, Converter={StaticResource InverseBoolToVisibility}}" />
                     <Button Content="Sign out" Command="{Binding SignOutCommand}"
                             Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}" />
@@ -101,6 +102,7 @@
                             <StackPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Offboard…"
+                                            Visibility="{Binding DataContext.CanWrite, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
                                             Click="Offboard_Click" ToolTip="Disable, sign out and clean up this user, with a review before anything runs" />
                                 <StackPanel Orientation="Horizontal">
                                     <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource AccentFillColorDefaultBrush}">
