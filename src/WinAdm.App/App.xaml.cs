@@ -8,6 +8,7 @@ using WinAdm.Core.Configuration;
 using WinAdm.Core.Profiles;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Automation;
 using WinAdm.Presentation.ViewModels.HrImport;
 using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Customers;
@@ -67,6 +68,12 @@ public partial class App : Application
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
         services.AddTransient<AuditLogWindow>();
         services.AddSingleton<Func<AuditLogWindow>>(sp => () => sp.GetRequiredService<AuditLogWindow>());
+        services.AddTransient<ScriptsWindow>();
+        services.AddSingleton(sp => new AutomationServices(
+            () => sp.GetRequiredService<ScriptsWindow>(),
+            sp.GetService<ScheduledActionsViewModel>(),
+            sp.GetService<ScheduleActionViewModelFactory>(),
+            sp.GetService<ScheduleMonitor>()));
         services.AddTransient<SecurityOverviewWindow>();
         services.AddTransient<LicenseOptimizationWindow>();
         services.AddSingleton<ReportWindows>();
@@ -78,6 +85,7 @@ public partial class App : Application
             sp.GetRequiredService<Func<AuditLogWindow>>(),
             sp.GetService<Func<Session, NewUserWizardViewModel>>(),
             sp.GetRequiredService<Func<TemplatesWindow>>(),
+            sp.GetRequiredService<AutomationServices>(),
             sp.GetRequiredService<DevicesViewModelFactory>(),
             sp.GetRequiredService<ReportWindows>(),
             _switcher!,

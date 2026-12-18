@@ -4,12 +4,15 @@ using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
 using WinAdm.Core.Devices;
 using WinAdm.Core.Onboarding;
+using WinAdm.Core.Scheduling;
+using WinAdm.Core.Scripts;
 using WinAdm.Core.Reports;
 using WinAdm.Core.Profiles;
 using WinAdm.Demo;
 using WinAdm.Graph;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Automation;
 using WinAdm.Presentation.ViewModels.HrImport;
 using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
@@ -28,6 +31,9 @@ public sealed record WinAdmPaths(string LocalData, string RoamingData)
     public string Templates(string tenantKey) =>
         Path.Combine(LocalData, "Templates", SafeName(tenantKey));
 
+    public string Scripts(string tenantKey) => Path.Combine(LocalData, "Scripts", SafeName(tenantKey));
+
+    public string Schedule(string tenantKey) => Path.Combine(LocalData, "Schedules", SafeName(tenantKey) + ".json");
     public string LicensePrices(string tenantKey) =>
         Path.Combine(LocalData, "LicensePrices", SafeName(tenantKey) + ".json");
 
@@ -67,6 +73,8 @@ public static class WinAdmServices
             AddDemo(services, paths, DemoCompany.Find(settings.DemoCompany));
         }
 
+        AddAutomation(services, settings, paths);
+
         // Demo changes go to their own file so they never mix with changes made in a real tenant.
         var auditFile = settings.Mode == ConnectionMode.Live ? "audit.db" : "audit-demo.db";
         services.AddSingleton<IAuditLog>(_ => new SqliteAuditLog(Path.Combine(paths.LocalData, auditFile)));
@@ -92,6 +100,49 @@ public static class WinAdmServices
 
         AddReports(services, settings, paths);
         return services;
+    }
+
+    /// <summary>
+    /// Custom scripts and scheduled actions, kept per tenant on this machine. Demo mode never starts PowerShell.
+    /// Scheduling needs a directory writer, so it is only registered where one is.
+    /// </summary>
+    private static void AddAutomation(IServiceCollection services, WinAdmSettings settings, WinAdmPaths paths)
+    {
+        var demo = settings.Mode != ConnectionMode.Live;
+        var tenantKey = demo ? "demo" : settings.Entra.TenantId;
+        services.AddSingleton<IScriptStore>(_ =>
+        {
+            var store = new JsonScriptStore(paths.Scripts(tenantKey));
+            if (demo)
+            {
+                Task.Run(() => DemoScripts.SeedAsync(store)).GetAwaiter().GetResult();
+            }
+
+            return store;
+        });
+        services.AddSingleton<IScriptHost>(_ => demo ? new DemoScriptHost() : new PowerShellScriptHost());
+        services.AddSingleton<IScheduleStore>(_ => new JsonScheduleStore(paths.Schedule(tenantKey)));
+        services.AddTransient<ScriptsViewModel>();
+
+        if (services.Any(d => d.ServiceType == typeof(IDirectoryWriter)))
+        {
+            services.AddSingleton(sp => new ScheduledActionRunner(
+                sp.GetRequiredService<IScheduleStore>(),
+                sp.GetRequiredService<IDirectoryProvider>(),
+                sp.GetRequiredService<IDirectoryWriter>(),
+                sp.GetRequiredService<OperationRunner>(),
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<IScriptStore>(),
+                sp.GetRequiredService<IScriptHost>()));
+            services.AddSingleton(sp => new ScheduleMonitor(sp.GetRequiredService<ScheduledActionRunner>()));
+            services.AddSingleton<ScheduledActionsViewModel>();
+            services.AddSingleton(sp => new ScheduleActionViewModelFactory(
+                sp.GetRequiredService<IScheduleStore>(),
+                sp.GetRequiredService<OperationRunner>(),
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<IScriptStore>(),
+                sp.GetRequiredService<IScriptHost>()));
+        }
     }
 
     /// <summary>Security overview and license optimization. Read-only, so they exist in both modes.</summary>
@@ -152,7 +203,9 @@ public static class WinAdmServices
             sp.GetRequiredService<IDirectoryProvider>(),
             sp.GetRequiredService<IDirectoryWriter>(),
             sp.GetRequiredService<OperationRunner>(),
-            session));
+            session,
+            scripts: sp.GetRequiredService<IScriptStore>(),
+            scriptHost: sp.GetRequiredService<IScriptHost>()));
         services.AddSingleton<Func<Session, HrImportViewModel>>(sp => session => new HrImportViewModel(
             sp.GetRequiredService<ITemplateStore>(),
             sp.GetRequiredService<IDirectoryProvider>(),

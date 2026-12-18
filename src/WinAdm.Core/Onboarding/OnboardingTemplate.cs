@@ -16,6 +16,9 @@ public sealed record TemplateGroup(string Id, string DisplayName);
 /// <summary>A license the template assigns. The name is kept for display.</summary>
 public sealed record TemplateLicense(string SkuId, string Name);
 
+/// <summary>A custom script the template runs after the account is created. The name is kept for display.</summary>
+public sealed record TemplateScript(string Id, string Name);
+
 /// <summary>
 /// How identifiers are built from a person's name. See <see cref="NameFormatter"/> for the tokens.
 /// UPN, SAM and mail formats give the part before the @; the domain is separate.
@@ -58,8 +61,13 @@ public sealed record OnboardingTemplate(
     string? JobTitle = null,
     string? Office = null,
     string? UsageLocation = "SE",
-    bool MustChangePassword = true)
+    bool MustChangePassword = true,
+    IReadOnlyList<TemplateScript>? Scripts = null)
 {
+    /// <summary>Scripts to run after the account is created, in order. Never null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<TemplateScript> ScriptSteps => Scripts ?? [];
+
     public static OnboardingTemplate CreateNew(string name, string domain) => new(
         Guid.NewGuid().ToString("N"),
         name,

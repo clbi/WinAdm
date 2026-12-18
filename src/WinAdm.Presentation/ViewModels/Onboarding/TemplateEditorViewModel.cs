@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WinAdm.Core.Model;
 using WinAdm.Core.Onboarding;
+using WinAdm.Core.Scripts;
 
 namespace WinAdm.Presentation.ViewModels.Onboarding;
 
@@ -14,7 +15,7 @@ public sealed partial class TemplateEditorViewModel : ObservableObject
 
     private readonly OnboardingTemplate _original;
 
-    public TemplateEditorViewModel(OnboardingTemplate template, IReadOnlyList<GroupSummary> groups, IReadOnlyList<AvailableLicense> licenses)
+    public TemplateEditorViewModel(OnboardingTemplate template, IReadOnlyList<GroupSummary> groups, IReadOnlyList<AvailableLicense> licenses, IReadOnlyList<CustomScript>? scripts = null)
     {
         _original = template;
         Name = template.Name;
@@ -59,7 +60,18 @@ public sealed partial class TemplateEditorViewModel : ObservableObject
             Licenses.Insert(0, new SelectableItem(missing.SkuId, missing.Name, "Not found in the tenant") { IsSelected = true });
         }
 
-        foreach (var item in Groups.Concat(Licenses))
+        var selectedScripts = template.ScriptSteps.ToDictionary(x => x.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var x in (scripts ?? []).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            Scripts.Add(new SelectableItem(x.Id, x.Name, x.Description) { IsSelected = selectedScripts.Remove(x.Id) });
+        }
+
+        foreach (var missing in selectedScripts.Values)
+        {
+            Scripts.Insert(0, new SelectableItem(missing.Id, missing.Name, "Script not found; it is skipped") { IsSelected = true });
+        }
+
+        foreach (var item in Groups.Concat(Licenses).Concat(Scripts))
         {
             item.PropertyChanged += (_, _) => Touch();
         }
@@ -72,6 +84,9 @@ public sealed partial class TemplateEditorViewModel : ObservableObject
     public ObservableCollection<SelectableItem> Groups { get; } = [];
 
     public ObservableCollection<SelectableItem> Licenses { get; } = [];
+
+    /// <summary>Custom scripts to run after the account is created.</summary>
+    public ObservableCollection<SelectableItem> Scripts { get; } = [];
 
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial string Description { get; set; }
@@ -146,6 +161,7 @@ public sealed partial class TemplateEditorViewModel : ObservableObject
         Office = Blank(Office),
         UsageLocation = Blank(UsageLocation)?.ToUpperInvariant(),
         MustChangePassword = MustChangePassword,
+        Scripts = Scripts.Any(x => x.IsSelected) ? Scripts.Where(x => x.IsSelected).Select(x => new TemplateScript(x.Id, x.Name)).ToList() : null,
     };
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)

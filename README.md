@@ -78,6 +78,7 @@ When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/
 | HR import (CSV, Excel) | ✅ | ✅ |
 | Intune devices, BitLocker keys, LAPS passwords | ✅ | ✅ Microsoft Graph (new scopes: run the setup script again) |
 | Change log with integrity check, search and export | ✅ | ✅ |
+| Custom PowerShell steps, scheduled actions | ✅ (scripts simulated) | ✅ Scripts run in PowerShell on your PC |
 | Security overview (no MFA, inactive, privileged roles, expired passwords, risky sign-ins) | ✅ | ✅ Graph; sections that need a role or Entra ID P1/P2 show a warning instead |
 | License optimization (unused seats, cost per month, CSV export) | ✅ | ✅ Graph; prices are editable estimates |
 
@@ -123,6 +124,10 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 - Naming tokens: `{first}`, `{last}`, `{f}`, `{l}`, `{first:3}`, `{last:5}`. In UPN, SAM and mail, names are lower-cased and accents removed (`Åsa Öberg` → `asa.oberg`). If a name is taken, the same number is added to UPN, SAM and mail (`anna.berg2`, `annber2`).
 - Templates are JSON files in `%LOCALAPPDATA%\WinAdm\Templates\<tenant>\`, one per template, so they can be backed up or copied between machines. Demo mode starts with three examples.
 - The initial password is generated, shown once in the wizard and never written to the change log.
+
+## Scripts and scheduled actions
+
+**Scripts** keeps custom PowerShell scripts that run as a step in an onboarding template, in offboarding or on a schedule. **Schedule…** on the user card runs an action (disable, remove licenses, run a script, …) on a later date, and **Scheduled** lists what is waiting. Everything is stored locally. See [docs/automation.md](docs/automation.md).
 
 ## How to add a feature
 

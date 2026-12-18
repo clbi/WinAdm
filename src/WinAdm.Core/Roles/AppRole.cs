@@ -27,6 +27,8 @@ public enum AppPermission
     CreateUser,
     Offboard,
     EditTemplates,
+    ManageScripts,
+    ScheduleActions,
     SyncDevice,
     LockDevice,
     RetireOrWipeDevice,

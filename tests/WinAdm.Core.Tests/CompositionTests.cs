@@ -5,8 +5,11 @@ using WinAdm.Core.Configuration;
 using WinAdm.Core.Devices;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Automation;
 using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
+using WinAdm.Core.Scripts;
+using WinAdm.Core.Scheduling;
 
 namespace WinAdm.Core.Tests;
 
@@ -55,6 +58,12 @@ public sealed class CompositionTests : IDisposable
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
         Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
+        Assert.IsType<WinAdm.Demo.DemoScriptHost>(sp.GetRequiredService<IScriptHost>());
+        sp.GetRequiredService<ScriptsViewModel>();
+        sp.GetRequiredService<ScheduledActionsViewModel>();
+        sp.GetRequiredService<ScheduleActionViewModelFactory>();
+        sp.GetRequiredService<ScheduleMonitor>();
+        Assert.StartsWith(_root, Assert.IsType<JsonScheduleStore>(sp.GetRequiredService<IScheduleStore>()).Path);
         Assert.NotNull(sp.GetService<IDeviceActions>());
         sp.GetRequiredService<DevicesViewModelFactory>();
         sp.GetRequiredService<TemplatesViewModel>();
@@ -80,6 +89,10 @@ public sealed class CompositionTests : IDisposable
         Assert.Equal("OU=Leavers,DC=corp,DC=contoso,DC=com", sp.GetRequiredService<OffboardingDefaults>().LeaversOu);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.IsType<PowerShellScriptHost>(sp.GetRequiredService<IScriptHost>());
+        sp.GetRequiredService<ScriptsViewModel>();
+        sp.GetRequiredService<ScheduledActionsViewModel>();
+        sp.GetRequiredService<ScheduleMonitor>();
         Assert.NotNull(sp.GetService<Func<Session, WinAdm.Presentation.ViewModels.HrImport.HrImportViewModel>>());
         Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceInventory>());
         Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceActions>());

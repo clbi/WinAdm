@@ -12,6 +12,7 @@ public enum OffboardingStepKind
     RemoveGroups,
     RemoveLicenses,
     MoveToLeaversOu,
+    RunScript,
 }
 
 /// <summary>One change inside a step, with the writer call that makes it.</summary>

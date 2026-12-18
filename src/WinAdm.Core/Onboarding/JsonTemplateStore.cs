@@ -90,5 +90,7 @@ public sealed class JsonTemplateStore(string directory) : ITemplateStore
         Groups = t.Groups ?? [],
         Licenses = t.Licenses ?? [],
         Mailbox = t.Mailbox is null ? TemplateMailbox.Default : t.Mailbox with { AliasFormats = t.Mailbox.AliasFormats ?? [] },
+        // No scripts is stored as no property, so templates without scripts read and compare the same as before scripts existed.
+        Scripts = t.Scripts is { Count: > 0 } ? t.Scripts : null,
     };
 }

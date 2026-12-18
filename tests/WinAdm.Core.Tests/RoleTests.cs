@@ -118,7 +118,7 @@ public class RoleViewModelTests
         await SelectEnabledUserAsync(main);
         var actions = main.QuickActions!;
 
-        Assert.True(main.CanCreateUsers && main.CanOffboard && main.CanEditTemplates);
+        Assert.True(main.CanCreateUsers && main.CanOffboard && main.CanEditTemplates && main.CanManageScripts && main.CanSchedule);
         Assert.True(actions.ShowResetPassword && actions.ShowToggleEnabled && actions.ShowRevokeSessions && actions.ShowGroupMembership);
         Assert.True(actions.ToggleEnabledCommand.CanExecute(null));
     }
@@ -133,6 +133,8 @@ public class RoleViewModelTests
         Assert.False(main.CanCreateUsers);
         Assert.False(main.CanOffboard);
         Assert.False(main.CanEditTemplates);
+        Assert.False(main.CanManageScripts);
+        Assert.False(main.CanSchedule);
         Assert.True(actions.ShowActionBar);
         Assert.True(actions.ShowResetPassword);
         Assert.True(actions.ShowRevokeSessions);
@@ -166,7 +168,7 @@ public class RoleViewModelTests
         Assert.NotNull(main.SelectedUser);
         Assert.False(actions.ShowActionBar);
         Assert.False(actions.ResetPasswordCommand.CanExecute(null));
-        Assert.False(main.CanCreateUsers || main.CanOffboard || main.CanEditTemplates);
+        Assert.False(main.CanCreateUsers || main.CanOffboard || main.CanEditTemplates || main.CanManageScripts || main.CanSchedule);
     }
 
     [Fact]

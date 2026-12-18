@@ -155,6 +155,10 @@
                         <TextBlock Text="Licenses" Style="{StaticResource SectionHeader}" />
                         <ItemsControl ItemsSource="{Binding Licenses}" ItemTemplate="{StaticResource CheckItem}" />
 
+                        <TextBlock Text="Scripts" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="Run after the account is created. Manage scripts under Scripts in the main window." Style="{StaticResource FieldLabel}" />
+                        <ItemsControl ItemsSource="{Binding Scripts}" ItemTemplate="{StaticResource CheckItem}" />
+
                         <TextBlock Text="Mailbox" Style="{StaticResource SectionHeader}" />
                         <TextBlock Text="Extra aliases, one per line, with domain (for example {f}{last}@contoso.com)" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding AliasFormats, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="60"

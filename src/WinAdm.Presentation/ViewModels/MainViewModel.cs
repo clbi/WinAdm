@@ -27,6 +27,8 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(CanCreateUsers));
             OnPropertyChanged(nameof(CanOffboard));
             OnPropertyChanged(nameof(CanEditTemplates));
+            OnPropertyChanged(nameof(CanManageScripts));
+            OnPropertyChanged(nameof(CanSchedule));
         };
         if (quickActions is not null)
         {
@@ -48,6 +50,11 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanOffboard => CanWrite && Access.Can(AppPermission.Offboard);
 
     public bool CanEditTemplates => Access.Can(AppPermission.EditTemplates);
+
+    public bool CanManageScripts => Access.Can(AppPermission.ManageScripts);
+
+    /// <summary>Scheduling buttons are shown, and due actions run, only when this is true.</summary>
+    public bool CanSchedule => CanWrite && Access.Can(AppPermission.ScheduleActions);
 
     public string SignInLabel => authenticator.Mode == ConnectionMode.Demo ? "Sign in (demo)" : "Sign in";
 

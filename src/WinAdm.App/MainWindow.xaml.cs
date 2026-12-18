@@ -1,6 +1,7 @@
 using System.Windows;
 using WinAdm.Core.Abstractions;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Automation;
 using WinAdm.Presentation.ViewModels.HrImport;
 using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Customers;
@@ -16,11 +17,14 @@ public partial class MainWindow : Window
     private readonly Func<Session, NewUserWizardViewModel>? _createWizard;
     private readonly Func<TemplatesWindow> _createTemplates;
     private readonly Func<Session, HrImportViewModel>? _createHrImport;
-    private readonly DevicesViewModelFactory _devices;
     private readonly ReportWindows _reports;
     private readonly Action _openCustomers;
     private AuditLogWindow? _changeLog;
     private TemplatesWindow? _templates;
+    private readonly AutomationServices _automation;
+    private readonly DevicesViewModelFactory _devices;
+    private ScriptsWindow? _scripts;
+    private ScheduledActionsWindow? _schedule;
 
     public MainWindow(
         MainViewModel viewModel,
@@ -28,6 +32,7 @@ public partial class MainWindow : Window
         Func<AuditLogWindow> createChangeLog,
         Func<Session, NewUserWizardViewModel>? createWizard,
         Func<TemplatesWindow> createTemplates,
+        AutomationServices automation,
         DevicesViewModelFactory devices,
         ReportWindows reports,
         CustomerSwitcherViewModel customers,
@@ -42,9 +47,104 @@ public partial class MainWindow : Window
         _createChangeLog = createChangeLog;
         _createWizard = createWizard;
         _createTemplates = createTemplates;
+        _automation = automation;
         _createHrImport = createHrImport;
         _reports = reports;
         _devices = devices;
+        AttachSchedule();
+    }
+
+    /// <summary>Runs due scheduled actions while signed in, and reloads what they changed.</summary>
+    private void AttachSchedule()
+    {
+        if (_automation.Monitor is not { } monitor)
+        {
+            return;
+        }
+
+        if (_automation.Schedule is { } schedule)
+        {
+            schedule.Changed = _ => _viewModel.ReloadSelectedUserAsync();
+        }
+
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MainViewModel.Session) or nameof(MainViewModel.CanSchedule))
+            {
+                // Due actions run as whoever is signed in, so only while that person may schedule them.
+                monitor.Attach(_viewModel.CanSchedule ? _viewModel.Session : null);
+                if (_automation.Schedule is not null)
+                {
+                    _automation.Schedule.Session = _viewModel.Session;
+                }
+            }
+        };
+        monitor.Ran += async (_, finished) =>
+        {
+            var failed = finished.Count(a => a.Status == WinAdm.Core.Scheduling.ScheduledActionStatus.Failed);
+            ScheduledButton.Content = failed == 0 ? $"Scheduled ({finished.Count} ran)" : $"Scheduled ({failed} failed)";
+            ScheduledButton.ToolTip = string.Join(Environment.NewLine, finished.Select(a => $"{a.Title} for {a.UserDisplayName}: {a.Status}. {a.Result}"));
+            if (_automation.Schedule is not null)
+            {
+                await _automation.Schedule.LoadAsync();
+            }
+
+            await _viewModel.ReloadSelectedUserAsync();
+        };
+        Closed += (_, _) => monitor.Attach(null);
+    }
+
+    private void OpenScripts_Click(object sender, RoutedEventArgs e)
+    {
+        if (_scripts is null)
+        {
+            _scripts = _automation.CreateScripts();
+            _scripts.Owner = this;
+            _scripts.Closed += (_, _) => _scripts = null;
+            _scripts.Show();
+        }
+        else
+        {
+            _scripts.Activate();
+        }
+    }
+
+    private void OpenSchedule_Click(object sender, RoutedEventArgs e)
+    {
+        if (_automation.Schedule is not { } schedule)
+        {
+            return;
+        }
+
+        ScheduledButton.Content = "Scheduled";
+        if (_schedule is null)
+        {
+            _schedule = new ScheduledActionsWindow(schedule) { Owner = this };
+            _schedule.Closed += (_, _) => _schedule = null;
+            _schedule.Show();
+        }
+        else
+        {
+            _schedule.Activate();
+        }
+    }
+
+    private async void Schedule_Click(object sender, RoutedEventArgs e)
+    {
+        if (_automation.ScheduleFactory is not { } factory || _viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
+        {
+            return;
+        }
+
+        var dialog = await factory.CreateAsync(card.Details, session);
+        dialog.Saved += async (_, _) =>
+        {
+            if (_automation.Schedule is not null)
+            {
+                await _automation.Schedule.LoadAsync();
+            }
+        };
+        new ScheduleActionWindow(dialog) { Owner = this }.ShowDialog();
     }
 
     private void OpenHrImport_Click(object sender, RoutedEventArgs e)
@@ -122,14 +222,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Offboard_Click(object sender, RoutedEventArgs e)
+    private async void Offboard_Click(object sender, RoutedEventArgs e)
     {
         if (_offboarding is null || !_viewModel.CanOffboard || _viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
         {
             return;
         }
 
-        var wizard = _offboarding.Create(card.Details, session);
+        var wizard = await _offboarding.CreateAsync(card.Details, session);
         wizard.Completed += (_, _) => _ = _viewModel.ReloadSelectedUserAsync();
         new OffboardingWindow(wizard) { Owner = this }.ShowDialog();
     }

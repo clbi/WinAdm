@@ -1,5 +1,6 @@
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Model;
+using WinAdm.Core.Scripts;
 
 namespace WinAdm.Core.Offboarding;
 
@@ -12,7 +13,8 @@ namespace WinAdm.Core.Offboarding;
 /// and the mailbox becomes shared before licenses go, because a licensed user mailbox without a license is
 /// deleted after 30 days while a shared mailbox needs no license.
 /// </remarks>
-public sealed class OffboardingPlanner(IDirectoryWriter writer)
+/// <param name="scriptHost">Runs custom script steps. Without one, script steps are skipped.</param>
+public sealed class OffboardingPlanner(IDirectoryWriter writer, IScriptHost? scriptHost = null)
 {
     public const string UserMailbox = "UserMailbox";
     public const string SharedMailbox = "SharedMailbox";
@@ -238,6 +240,20 @@ public sealed class OffboardingPlanner(IDirectoryWriter writer)
                         ? "If the leavers OU is outside the Entra Connect sync scope, the cloud account is soft-deleted at the next sync."
                         : null));
             }
+        }
+
+        // 9. Custom scripts, last, so they see the account as offboarding left it.
+        foreach (var script in options.Scripts)
+        {
+            var title = $"Run script: {script.Name}";
+            if (scriptHost is null)
+            {
+                Skip(OffboardingStepKind.RunScript, title, "Scripts cannot run in this mode");
+                continue;
+            }
+
+            var run = new RunScriptOperation(scriptHost, script, ScriptContext.For(user.Summary, ScriptTrigger.Offboarding));
+            steps.Add(new OffboardingStep(OffboardingStepKind.RunScript, title, upn, [new StepAction(run.Change, run.RunOrThrowAsync)]));
         }
 
         return new OffboardingPlan(id, upn, user.Summary.DisplayName, steps, skipped);
