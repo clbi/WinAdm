@@ -73,6 +73,9 @@ public partial class App : Application
             sp.GetService<ScheduledActionsViewModel>(),
             sp.GetService<ScheduleActionViewModelFactory>(),
             sp.GetService<ScheduleMonitor>()));
+        services.AddTransient<SecurityOverviewWindow>();
+        services.AddTransient<LicenseOptimizationWindow>();
+        services.AddSingleton<ReportWindows>();
 
         // Offboarding and the new-user wizard are registered only when the app can write.
         services.AddSingleton(sp => new MainWindow(
@@ -83,6 +86,7 @@ public partial class App : Application
             sp.GetRequiredService<Func<TemplatesWindow>>(),
             sp.GetRequiredService<AutomationServices>(),
             sp.GetRequiredService<DevicesViewModelFactory>(),
+            sp.GetRequiredService<ReportWindows>(),
             _switcher!,
             OpenCustomers));
     }

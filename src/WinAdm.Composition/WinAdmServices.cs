@@ -6,6 +6,7 @@ using WinAdm.Core.Devices;
 using WinAdm.Core.Onboarding;
 using WinAdm.Core.Scheduling;
 using WinAdm.Core.Scripts;
+using WinAdm.Core.Reports;
 using WinAdm.Core.Profiles;
 using WinAdm.Demo;
 using WinAdm.Graph;
@@ -14,6 +15,7 @@ using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.Automation;
 using WinAdm.Presentation.ViewModels.Devices;
 using WinAdm.Presentation.ViewModels.Onboarding;
+using WinAdm.Presentation.ViewModels.Reports;
 using WinAdm.Storage;
 
 namespace WinAdm.Composition;
@@ -31,6 +33,8 @@ public sealed record WinAdmPaths(string LocalData, string RoamingData)
     public string Scripts(string tenantKey) => Path.Combine(LocalData, "Scripts", SafeName(tenantKey));
 
     public string Schedule(string tenantKey) => Path.Combine(LocalData, "Schedules", SafeName(tenantKey) + ".json");
+    public string LicensePrices(string tenantKey) =>
+        Path.Combine(LocalData, "LicensePrices", SafeName(tenantKey) + ".json");
 
     /// <summary>The customer list, next to settings.json.</summary>
     public string Profiles => Path.Combine(RoamingData, "profiles.json");
@@ -92,6 +96,8 @@ public static class WinAdmServices
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<IDeviceActions>(),
             sp.GetRequiredService<AccessViewModel>()));
+
+        AddReports(services, settings, paths);
         return services;
     }
 
@@ -136,6 +142,30 @@ public static class WinAdmServices
                 sp.GetRequiredService<IScriptStore>(),
                 sp.GetRequiredService<IScriptHost>()));
         }
+    }
+
+    /// <summary>Security overview and license optimization. Read-only, so they exist in both modes.</summary>
+    private static void AddReports(IServiceCollection services, WinAdmSettings settings, WinAdmPaths paths)
+    {
+        if (settings.Mode == ConnectionMode.Live)
+        {
+            services.AddSingleton<GraphReportSource>();
+        }
+        else
+        {
+            services.AddSingleton(sp => new DemoReportSource(sp.GetRequiredService<DemoData>()));
+        }
+
+        services.AddSingleton<ISecurityReportSource>(sp => settings.Mode == ConnectionMode.Live
+            ? sp.GetRequiredService<GraphReportSource>() : sp.GetRequiredService<DemoReportSource>());
+        services.AddSingleton<ILicenseReportSource>(sp => settings.Mode == ConnectionMode.Live
+            ? sp.GetRequiredService<GraphReportSource>() : sp.GetRequiredService<DemoReportSource>());
+
+        // Prices differ per agreement, so each tenant keeps its own price list.
+        var tenantKey = settings.Mode == ConnectionMode.Live ? settings.Entra.TenantId : "demo";
+        services.AddSingleton(new JsonLicensePriceStore(paths.LicensePrices(tenantKey)));
+        services.AddTransient<SecurityOverviewViewModel>();
+        services.AddTransient<LicenseOptimizationViewModel>();
     }
 
     private static void AddDemo(IServiceCollection services, WinAdmPaths paths, DemoCompany company)
