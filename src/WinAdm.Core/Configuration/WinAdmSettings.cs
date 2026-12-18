@@ -1,4 +1,5 @@
 using WinAdm.Core.Abstractions;
+using WinAdm.Core.Roles;
 
 namespace WinAdm.Core.Configuration;
 
@@ -12,6 +13,11 @@ public sealed class WinAdmSettings
     public ConnectionMode Mode { get; set; } = ConnectionMode.Demo;
 
     public EntraSettings Entra { get; set; } = new();
+
+    public ActiveDirectorySettings ActiveDirectory { get; set; } = new();
+
+    /// <summary>Which buttons each technician sees (Admin, ServiceDesk, Reader), optionally by group membership.</summary>
+    public RoleSettings Roles { get; set; } = new();
 
     /// <summary>Returns human-readable problems. Empty when the settings can be used as they are.</summary>
     public IReadOnlyList<string> Validate()
@@ -34,6 +40,12 @@ public sealed class WinAdmSettings
         if (!EntraSettings.IsValidTenant(Entra.TenantId))
         {
             errors.Add($"Entra:TenantId '{Entra.TenantId}' must be a tenant ID (GUID), a verified domain such as contoso.com, or 'organizations'.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(ActiveDirectory.LeaversOu)
+            && !ActiveDirectory.LeaversOu.TrimStart().StartsWith("OU=", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"ActiveDirectory:LeaversOu '{ActiveDirectory.LeaversOu}' must be a distinguished name such as OU=Leavers,DC=corp,DC=example.");
         }
 
         return errors;
@@ -69,4 +81,23 @@ public sealed class EntraSettings
         // 'common' and 'consumers' would allow personal Microsoft accounts, which cannot administer a directory.
         return tenant.Contains('.') && Uri.CheckHostName(tenant) == UriHostNameType.Dns;
     }
+}
+
+/// <summary>
+/// How WinAdm reaches on-premises AD in live mode. It binds over LDAP as the logged-on Windows user (Kerberos),
+/// and only when a change touches an object synced from AD, so cloud-only tenants never connect.
+/// </summary>
+public sealed class ActiveDirectorySettings
+{
+    /// <summary>Write synced objects in AD. When false, changes to synced users and groups are refused with an explanation.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Domain controller or DNS domain name. Empty uses the domain of the logged-on user.</summary>
+    public string? Server { get; set; }
+
+    /// <summary>Use LDAPS on port 636 instead of LDAP on 389 with Kerberos signing and sealing.</summary>
+    public bool UseLdaps { get; set; }
+
+    /// <summary>Distinguished name of the OU that offboarding moves leavers to. Empty skips the step.</summary>
+    public string? LeaversOu { get; set; }
 }

@@ -129,11 +129,10 @@ public class GraphDeviceManagementTests
     public async Task Wipe_sends_the_keep_options()
     {
         var handler = new FakeGraphHandler().On("/v1.0/deviceManagement/managedDevices/m1/wipe", "", HttpStatusCode.NoContent);
-        string? body = null;
-        handler.OnRequest = r => body = r.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
 
         await new GraphDeviceManagement(FakeGraph.Client(handler)).WipeAsync("m1", keepEnrollmentData: true, keepUserData: false);
 
+        var body = Assert.Single(handler.Calls).Body;
         Assert.Contains("\"keepEnrollmentData\":true", body);
         Assert.Contains("\"keepUserData\":false", body);
     }

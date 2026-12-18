@@ -1,8 +1,10 @@
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Devices;
 using WinAdm.Core.Model;
+using WinAdm.Core.Roles;
 using WinAdm.Demo;
 using WinAdm.Presentation.Dialogs;
+using WinAdm.Presentation.ViewModels;
 using WinAdm.Presentation.ViewModels.Devices;
 
 namespace WinAdm.Core.Tests.Devices;
@@ -47,11 +49,11 @@ public class DevicesViewModelTests
 
     public DevicesViewModelTests() => _devices = new DemoDeviceManagement(_data, TimeProvider.System);
 
-    private async Task<DevicesViewModel> OpenAsync(Func<UserDetails, bool> predicate, bool canWrite = true)
+    private async Task<DevicesViewModel> OpenAsync(Func<UserDetails, bool> predicate, bool canWrite = true, AppRole role = AppRole.Admin)
     {
         var user = _data.Users.Select(u => _data.GetDetails(u.Id)!).First(predicate);
         var factory = new DevicesViewModelFactory(_devices, new OperationRunner(_log, TimeProvider.System), _dialogs, _dialogs, TimeProvider.System,
-            canWrite ? _devices : null);
+            canWrite ? _devices : null, new AccessViewModel(new RoleSettings { Default = role }));
         var vm = factory.Create(user, Session);
         await vm.LoadAsync();
         await vm.PendingKeys!;
@@ -173,5 +175,30 @@ public class DevicesViewModelTests
         Assert.False(vm.SyncCommand.CanExecute(null));
         Assert.False(vm.WipeCommand.CanExecute(null));
         Assert.True(vm.ShowBitLockerKeyCommand.CanExecute(vm.BitLockerKeys[0]));
+    }
+
+    [Fact]
+    public async Task Service_desk_can_sync_and_read_bitlocker_but_not_wipe_or_read_laps()
+    {
+        var vm = await OpenAsync(_ => true, role: AppRole.ServiceDesk);
+
+        Assert.True(vm.ShowSync);
+        Assert.True(vm.SyncCommand.CanExecute(null));
+        Assert.True(vm.ShowBitLockerKeyButtons);
+        Assert.False(vm.ShowRetireWipe);
+        Assert.False(vm.WipeCommand.CanExecute(null));
+        Assert.False(vm.ShowLapsButton);
+        Assert.False(vm.ShowLapsPasswordCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Reader_sees_devices_but_no_actions_or_secrets()
+    {
+        var vm = await OpenAsync(_ => true, role: AppRole.Reader);
+
+        Assert.NotEmpty(vm.Devices);
+        Assert.False(vm.CanManage);
+        Assert.False(vm.SyncCommand.CanExecute(null));
+        Assert.False(vm.ShowBitLockerKeyCommand.CanExecute(vm.BitLockerKeys[0]));
     }
 }

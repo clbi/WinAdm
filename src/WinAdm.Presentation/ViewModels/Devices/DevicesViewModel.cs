@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Devices;
 using WinAdm.Core.Model;
+using WinAdm.Core.Roles;
 using WinAdm.Presentation.Dialogs;
 
 namespace WinAdm.Presentation.ViewModels.Devices;
@@ -51,6 +52,7 @@ public sealed partial class DevicesViewModel : ObservableObject
     private readonly ITypedConfirmation _typed;
     private readonly TimeProvider _clock;
     private readonly Session _session;
+    private readonly AccessViewModel _access;
     private CancellationTokenSource? _keysCts;
 
     public DevicesViewModel(
@@ -61,7 +63,8 @@ public sealed partial class DevicesViewModel : ObservableObject
         ITypedConfirmation typed,
         TimeProvider clock,
         UserDetails user,
-        Session session)
+        Session session,
+        AccessViewModel? access = null)
     {
         _inventory = inventory;
         _actions = actions;
@@ -70,15 +73,39 @@ public sealed partial class DevicesViewModel : ObservableObject
         _typed = typed;
         _clock = clock;
         _session = session;
+        _access = access ?? AccessViewModel.FullAccess();
+        _access.Changed += (_, _) => OnAccessChanged();
         User = user;
     }
+
+    private void OnAccessChanged()
+    {
+        OnPropertyChanged(string.Empty);
+        SyncCommand.NotifyCanExecuteChanged();
+        LockCommand.NotifyCanExecuteChanged();
+        RetireCommand.NotifyCanExecuteChanged();
+        WipeCommand.NotifyCanExecuteChanged();
+        ShowBitLockerKeyCommand.NotifyCanExecuteChanged();
+        ShowLapsPasswordCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool Can(AppPermission permission) => _access.Can(permission);
 
     public UserDetails User { get; }
 
     public string Title => $"Devices · {User.Summary.DisplayName}";
 
     /// <summary>False when the app runs read-only: the device list and secrets are shown, remote actions are hidden.</summary>
-    public bool CanManage => _actions is not null;
+    public bool CanManage => _actions is not null && (Can(AppPermission.SyncDevice) || Can(AppPermission.RetireOrWipeDevice));
+
+    /// <summary>Buttons the technician's WinAdm role allows (see docs/roles.md).</summary>
+    public bool ShowSync => _actions is not null && Can(AppPermission.SyncDevice);
+
+    public bool ShowRetireWipe => _actions is not null && Can(AppPermission.RetireOrWipeDevice);
+
+    public bool ShowBitLockerKeyButtons => Can(AppPermission.ViewBitLockerKey);
+
+    public bool ShowLapsButton => Can(AppPermission.ViewLapsPassword);
 
     public ObservableCollection<DeviceItem> Devices { get; } = [];
 
@@ -112,7 +139,8 @@ public sealed partial class DevicesViewModel : ObservableObject
     public bool ShowsWindowsSecrets => SelectedDevice?.Device.HasWindowsSecrets == true;
 
     /// <summary>Intune can lock phones, tablets and Macs, not Windows PCs.</summary>
-    public bool CanLock => SelectedDevice?.Device.Platform is DevicePlatform.IOS or DevicePlatform.Android or DevicePlatform.MacOS;
+    public bool CanLock => _actions is not null && Can(AppPermission.LockDevice)
+        && SelectedDevice?.Device.Platform is DevicePlatform.IOS or DevicePlatform.Android or DevicePlatform.MacOS;
 
     /// <summary>The BitLocker key list for the selected device. Exposed so tests can await it.</summary>
     internal Task? PendingKeys { get; private set; }
@@ -201,18 +229,24 @@ public sealed partial class DevicesViewModel : ObservableObject
         }
     }
 
-    private bool CanAct() => _actions is not null && SelectedDevice is not null && !IsBusy;
+    private bool CanAct(AppPermission permission) => _actions is not null && SelectedDevice is not null && !IsBusy && Can(permission);
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    private bool CanSync() => CanAct(AppPermission.SyncDevice);
+
+    private bool CanLockDevice() => CanAct(AppPermission.LockDevice);
+
+    private bool CanRetireOrWipe() => CanAct(AppPermission.RetireOrWipeDevice);
+
+    [RelayCommand(CanExecute = nameof(CanSync))]
     private Task SyncAsync() => RunActionAsync(new SyncDeviceAction(_actions!, SelectedDevice!.Device), typed: false);
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    [RelayCommand(CanExecute = nameof(CanLockDevice))]
     private Task LockAsync() => RunActionAsync(new RemoteLockAction(_actions!, SelectedDevice!.Device), typed: false);
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    [RelayCommand(CanExecute = nameof(CanRetireOrWipe))]
     private Task RetireAsync() => RunActionAsync(new RetireDeviceAction(_actions!, SelectedDevice!.Device), typed: true);
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    [RelayCommand(CanExecute = nameof(CanRetireOrWipe))]
     private Task WipeAsync() => RunActionAsync(new WipeDeviceAction(_actions!, SelectedDevice!.Device, KeepEnrollmentData, KeepUserData), typed: true);
 
     /// <summary>Preview, confirm (typing the device name for retire and wipe), run, report, reload.</summary>
@@ -254,7 +288,7 @@ public sealed partial class DevicesViewModel : ObservableObject
         await LoadAsync();
     }
 
-    private bool CanShowKey(BitLockerKeyInfo? key) => key is not null && SelectedDevice is not null && !IsBusy;
+    private bool CanShowKey(BitLockerKeyInfo? key) => key is not null && SelectedDevice is not null && !IsBusy && Can(AppPermission.ViewBitLockerKey);
 
     [RelayCommand(CanExecute = nameof(CanShowKey))]
     private async Task ShowBitLockerKeyAsync(BitLockerKeyInfo? key)
@@ -264,7 +298,7 @@ public sealed partial class DevicesViewModel : ObservableObject
         await RunReadAsync(operation, () => operation.RecoveryKey, $"Recovery key ID {ViewBitLockerKeyOperation.ShortId(key!.Id)} for {device.DeviceName} ({key.VolumeType}). This view is recorded in the change log.");
     }
 
-    private bool CanShowLaps() => ShowsWindowsSecrets && !IsBusy;
+    private bool CanShowLaps() => ShowsWindowsSecrets && !IsBusy && Can(AppPermission.ViewLapsPassword);
 
     [RelayCommand(CanExecute = nameof(CanShowLaps))]
     private async Task ShowLapsPasswordAsync()
@@ -314,8 +348,9 @@ public sealed class DevicesViewModelFactory(
     IOperationDialogs dialogs,
     ITypedConfirmation typed,
     TimeProvider clock,
-    IDeviceActions? actions = null)
+    IDeviceActions? actions = null,
+    AccessViewModel? access = null)
 {
     public DevicesViewModel Create(UserDetails user, Session session) =>
-        new(inventory, actions, runner, dialogs, typed, clock, user, session);
+        new(inventory, actions, runner, dialogs, typed, clock, user, session, access);
 }

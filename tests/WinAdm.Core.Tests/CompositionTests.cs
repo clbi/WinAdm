@@ -49,6 +49,8 @@ public sealed class CompositionTests : IDisposable
         var main = sp.GetRequiredService<MainViewModel>();
         Assert.True(main.CanWrite);
         Assert.Equal("Sign in (demo)", main.SignInLabel);
+        Assert.True(main.Access.CanSwitchRole);
+        Assert.Same(main.Access, main.QuickActions!.Access);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
@@ -59,23 +61,42 @@ public sealed class CompositionTests : IDisposable
     }
 
     [Fact]
-    public void Live_mode_resolves_main_window_dependencies_read_only()
+    public void Live_mode_resolves_main_window_dependencies_with_graph_and_ad_writer()
     {
-        using var sp = Build(Live());
+        var settings = Live();
+        settings.ActiveDirectory.LeaversOu = "OU=Leavers,DC=corp,DC=contoso,DC=com";
+        using var sp = Build(settings);
 
         var main = sp.GetRequiredService<MainViewModel>();
         Assert.Equal(ConnectionMode.Live, sp.GetRequiredService<IAuthenticator>().Mode);
-        Assert.False(main.CanWrite);
-        Assert.Null(main.QuickActions);
+        Assert.True(main.CanWrite);
+        Assert.NotNull(main.QuickActions);
         Assert.Equal("Sign in", main.SignInLabel);
-        Assert.Null(sp.GetService<IDirectoryWriter>());
-        Assert.Null(sp.GetService<OffboardingViewModelFactory>());
-        Assert.Null(sp.GetService<Func<Session, NewUserWizardViewModel>>());
-        Assert.Null(sp.GetService<IDeviceActions>());
+        Assert.False(main.Access.CanSwitchRole);
+        Assert.Same(main.Access, main.QuickActions!.Access);
+        Assert.IsType<WinAdm.Graph.GraphDirectoryWriter>(sp.GetRequiredService<IDirectoryWriter>());
+        Assert.IsType<WinAdm.ActiveDirectory.ActiveDirectoryWriter>(sp.GetRequiredService<IOnPremisesDirectory>());
+        Assert.Equal("OU=Leavers,DC=corp,DC=contoso,DC=com", sp.GetRequiredService<OffboardingDefaults>().LeaversOu);
+        Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
+        Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
         Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceInventory>());
+        Assert.IsType<WinAdm.Graph.GraphDeviceManagement>(sp.GetRequiredService<IDeviceActions>());
         sp.GetRequiredService<DevicesViewModelFactory>();
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
+    }
+
+    [Fact]
+    public void Live_mode_without_ad_still_writes_through_graph()
+    {
+        var settings = Live();
+        settings.ActiveDirectory.Enabled = false;
+        using var sp = Build(settings);
+
+        Assert.Null(sp.GetService<IOnPremisesDirectory>());
+        Assert.IsType<WinAdm.Graph.GraphDirectoryWriter>(sp.GetRequiredService<IDirectoryWriter>());
+        Assert.Null(sp.GetRequiredService<OffboardingDefaults>().LeaversOu);
+        Assert.True(sp.GetRequiredService<MainViewModel>().CanWrite);
     }
 
     [Fact]

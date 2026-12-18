@@ -35,7 +35,7 @@ public partial class App : Application
         services.AddTransient<AuditLogWindow>();
         services.AddSingleton<Func<AuditLogWindow>>(sp => () => sp.GetRequiredService<AuditLogWindow>());
 
-        // Offboarding and the new-user wizard are registered only when the app can write (demo mode for now).
+        // Offboarding and the new-user wizard are registered only when the app can write.
         services.AddSingleton(sp => new MainWindow(
             sp.GetRequiredService<MainViewModel>(),
             sp.GetService<OffboardingViewModelFactory>(),

@@ -46,7 +46,7 @@ public partial class MainWindow : Window
 
     private void OpenNewUser_Click(object sender, RoutedEventArgs e)
     {
-        if (_createWizard is null || _viewModel.Session is not { } session)
+        if (_createWizard is null || !_viewModel.CanCreateUsers || _viewModel.Session is not { } session)
         {
             return;
         }
@@ -58,6 +58,11 @@ public partial class MainWindow : Window
 
     private void OpenTemplates_Click(object sender, RoutedEventArgs e)
     {
+        if (!_viewModel.CanEditTemplates)
+        {
+            return;
+        }
+
         if (_templates is null)
         {
             _templates = _createTemplates();
@@ -88,7 +93,7 @@ public partial class MainWindow : Window
 
     private void Offboard_Click(object sender, RoutedEventArgs e)
     {
-        if (_offboarding is null || _viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
+        if (_offboarding is null || !_viewModel.CanOffboard || _viewModel.SelectedUser is not { } card || _viewModel.Session is not { } session)
         {
             return;
         }

@@ -39,7 +39,7 @@ public class GraphDirectoryProviderTests
           "accountEnabled": true, "onPremisesSyncEnabled": true, "officeLocation": "Stockholm", "mobilePhone": "+46 70 000 00 00",
           "lastPasswordChangeDateTime": "2026-11-01T10:00:00Z",
           "onPremisesDistinguishedName": "CN=Anna Andersson,OU=Users,DC=contoso,DC=local",
-          "onPremisesProvisioningErrors": [],
+          "onPremisesProvisioningErrors": [], "onPremisesSecurityIdentifier": "S-1-5-21-1-2-3-1105",
           "manager": { "@odata.type": "#microsoft.graph.user", "id": "m1", "displayName": "Maria Manager" } }
         """;
 
@@ -219,5 +219,54 @@ public class GraphDirectoryProviderTests
             System.Net.HttpStatusCode.BadRequest);
 
         await Assert.ThrowsAnyAsync<Exception>(() => new GraphDirectoryProvider(FakeGraph.Client(handler)).GetUserDetailsAsync("u1"));
+    }
+
+    [Fact]
+    public async Task Lockout_of_a_synced_user_is_read_from_ad()
+    {
+        var ad = new LockoutOnly(lockedOut: true);
+        var provider = new GraphDirectoryProvider(FakeGraph.Client(AnnaRoutes()), ad);
+
+        var details = await provider.GetUserDetailsAsync("u1");
+
+        Assert.True(details!.LockedOut);
+        Assert.Equal("S-1-5-21-1-2-3-1105", ad.Asked?.SecurityIdentifier);
+    }
+
+    [Fact]
+    public async Task Unknown_ad_lockout_shows_as_not_locked()
+    {
+        var provider = new GraphDirectoryProvider(FakeGraph.Client(AnnaRoutes()), new LockoutOnly(lockedOut: null));
+
+        Assert.False((await provider.GetUserDetailsAsync("u1"))!.LockedOut);
+    }
+
+    private sealed class LockoutOnly(bool? lockedOut) : WinAdm.Core.Abstractions.IOnPremisesDirectory
+    {
+        public WinAdm.Core.Abstractions.OnPremisesObject? Asked { get; private set; }
+
+        public Task<bool?> IsLockedOutAsync(WinAdm.Core.Abstractions.OnPremisesObject user, CancellationToken cancellationToken = default)
+        {
+            Asked = user;
+            return Task.FromResult(lockedOut);
+        }
+
+        public Task<WinAdm.Core.Abstractions.OnPremisesObject> CreateUserAsync(WinAdm.Core.Abstractions.NewUser user, WinAdm.Core.Abstractions.OnPremisesObject? manager, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UpdateUserAsync(WinAdm.Core.Abstractions.OnPremisesObject user, WinAdm.Core.Abstractions.UserUpdate update, WinAdm.Core.Abstractions.OnPremisesObject? manager, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task SetEnabledAsync(WinAdm.Core.Abstractions.OnPremisesObject user, bool enabled, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task ResetPasswordAsync(WinAdm.Core.Abstractions.OnPremisesObject user, string newPassword, bool mustChangeAtNextSignIn, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UnlockAsync(WinAdm.Core.Abstractions.OnPremisesObject user, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task AddGroupMemberAsync(WinAdm.Core.Abstractions.OnPremisesObject group, WinAdm.Core.Abstractions.OnPremisesObject member, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task RemoveGroupMemberAsync(WinAdm.Core.Abstractions.OnPremisesObject group, WinAdm.Core.Abstractions.OnPremisesObject member, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task AddProxyAddressesAsync(WinAdm.Core.Abstractions.OnPremisesObject user, IReadOnlyList<string> smtpAddresses, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task MoveAsync(WinAdm.Core.Abstractions.OnPremisesObject user, string organizationalUnitDn, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

@@ -48,4 +48,19 @@ public class WinAdmSettingsTests
 
         Assert.Contains(settings.Validate(), e => e.Contains("not a GUID", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Active_directory_is_on_by_default_and_the_leavers_ou_must_be_a_dn()
+    {
+        var settings = new WinAdmSettings
+        {
+            Mode = ConnectionMode.Live,
+            Entra = new EntraSettings { ClientId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", TenantId = "contoso.com" },
+        };
+        Assert.True(settings.ActiveDirectory.Enabled);
+        Assert.Empty(settings.Validate());
+
+        settings.ActiveDirectory.LeaversOu = "Leavers";
+        Assert.Contains(settings.Validate(), e => e.Contains("LeaversOu", StringComparison.Ordinal));
+    }
 }

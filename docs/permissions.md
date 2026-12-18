@@ -270,9 +270,9 @@ Notes:
 - Intune role assignments are made in the Intune admin center under *Tenant
   administration > Roles*. An Entra role is not enough for the remote actions
   unless it is Intune Administrator or Global Administrator.
-- Status: remote actions run in demo mode. Reading devices, BitLocker keys and
-  LAPS works in live mode; registering `GraphDeviceManagement` as the live
-  `IDeviceActions` follows the live write rules for the rest of the app.
+- Which buttons a technician sees also depends on their WinAdm role; see
+  [roles.md](roles.md).
+- Not yet verified against a live tenant, like the rest of this document.
 
 ## Recommended role bundles for organizations
 
