@@ -54,6 +54,7 @@ Every operation is written to a local, append-only log: who did it, when, to who
 
 - **Your tenant, your app registration.** Each organization registers WinAdm in its own Entra ID with one script ([`scripts/New-WinAdmAppRegistration.ps1`](scripts/New-WinAdmAppRegistration.ps1)). WinAdm ships with no client ID of its own and no back end.
 - **Least privilege.** WinAdm signs in as the admin using it, with delegated permissions, so it can never do more than that admin's own roles allow. See [docs/permissions.md](docs/permissions.md) for every scope and role, and why.
+- **Roles for the service desk.** Admin, Service desk and Reader decide which actions each technician sees, so first-line support can reset passwords and unlock accounts without the buttons for licenses, groups or offboarding. Set them by group in [docs/roles.md](docs/roles.md); demo mode has a role picker to try each one.
 - **Modern sign-in.** Microsoft's MSAL library with the Windows account broker, so MFA and Conditional Access work as usual.
 - **Local only.** Templates and the change log stay on your PC under `%LOCALAPPDATA%\WinAdm\`. No telemetry.
 
@@ -80,8 +81,6 @@ The live Entra ID connector is covered by tests against a simulated Graph API an
 ---
 
 # For developers
-
-Roles: Admin, Service desk and Reader decide which actions the app offers. See [docs/roles.md](docs/roles.md).
 
 ## Build and run
 
