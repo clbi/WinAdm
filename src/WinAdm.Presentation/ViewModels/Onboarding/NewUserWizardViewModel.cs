@@ -6,6 +6,7 @@ using WinAdm.Core.Abstractions;
 using WinAdm.Core.Model;
 using WinAdm.Core.Onboarding;
 using WinAdm.Core.Operations;
+using WinAdm.Core.Scripts;
 
 namespace WinAdm.Presentation.ViewModels.Onboarding;
 
@@ -29,6 +30,8 @@ public sealed partial class NewUserWizardViewModel : ObservableObject
     private readonly OperationRunner _runner;
     private readonly Session _session;
     private readonly Func<string> _generatePassword;
+    private readonly IScriptStore? _scripts;
+    private readonly IScriptHost? _scriptHost;
     private OnboardingPlanner _planner = new([]);
     private string _password;
     private CreateUserOperation? _operation;
@@ -39,8 +42,12 @@ public sealed partial class NewUserWizardViewModel : ObservableObject
         IDirectoryWriter writer,
         OperationRunner runner,
         Session session,
-        Func<string>? generatePassword = null)
+        Func<string>? generatePassword = null,
+        IScriptStore? scripts = null,
+        IScriptHost? scriptHost = null)
     {
+        _scripts = scripts;
+        _scriptHost = scriptHost;
         _store = store;
         _directory = directory;
         _writer = writer;
@@ -58,6 +65,9 @@ public sealed partial class NewUserWizardViewModel : ObservableObject
     public ObservableCollection<UserSummary> Managers { get; } = [];
 
     public ObservableCollection<PlannedChange> Changes { get; } = [];
+
+    /// <summary>One line per custom script the template ran after creating the account, with its output or error.</summary>
+    public ObservableCollection<string> ScriptResults { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StepTitle), nameof(NextLabel), nameof(CanGoBack), nameof(IsChooseTemplate), nameof(IsEnterDetails), nameof(IsReview), nameof(IsDone))]
@@ -178,6 +188,11 @@ public sealed partial class NewUserWizardViewModel : ObservableObject
                     Changes.Add(change);
                 }
 
+                foreach (var script in Plan!.Template.ScriptSteps)
+                {
+                    Changes.Add(new PlannedChange(Plan.User.UserPrincipalName, "Custom script", null, script.Name));
+                }
+
                 Step = WizardStep.Review;
                 break;
             case WizardStep.Review:
@@ -205,6 +220,7 @@ public sealed partial class NewUserWizardViewModel : ObservableObject
         Manager = null;
         InitialPassword = ResultText = string.Empty;
         Changes.Clear();
+        ScriptResults.Clear();
         _operation = null;
         _password = _generatePassword();
         Step = WizardStep.EnterDetails;
@@ -234,6 +250,16 @@ public sealed partial class NewUserWizardViewModel : ObservableObject
                 Changes.Add(change);
             }
 
+            ScriptResults.Clear();
+            if (result.Succeeded && operation.CreatedUserId is { } createdId && operation.Plan.Template.ScriptSteps.Count > 0)
+            {
+                StatusText = "Running scripts…";
+                var failed = await RunScriptsAsync(operation.Plan, createdId);
+                ResultText += failed == 0
+                    ? $" {ScriptResults.Count} script{(ScriptResults.Count == 1 ? "" : "s")} ran."
+                    : $" {failed} of {ScriptResults.Count} scripts failed; see below.";
+            }
+
             if (operation.CreatedUserId is not null)
             {
                 UserCreated?.Invoke(this, operation.CreatedUserId);
@@ -248,6 +274,38 @@ public sealed partial class NewUserWizardViewModel : ObservableObject
             IsBusy = false;
             NextCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    /// <summary>Runs the template's scripts for the new account, each audited on its own. Returns how many failed.</summary>
+    private async Task<int> RunScriptsAsync(OnboardingPlan plan, string userId)
+    {
+        var failed = 0;
+        var context = new ScriptContext(userId, plan.User.UserPrincipalName, plan.User.DisplayName, plan.User.Mail, plan.User.SamAccountName, ScriptTrigger.Onboarding);
+        foreach (var step in plan.Template.ScriptSteps)
+        {
+            var script = _scripts is null ? null : await _scripts.GetAsync(step.Id);
+            if (script is null || _scriptHost is null)
+            {
+                failed++;
+                ScriptResults.Add($"{step.Name}: not run, {(_scriptHost is null ? "scripts cannot run in this mode" : "the script has been deleted")}.");
+                continue;
+            }
+
+            var run = new RunScriptOperation(_scriptHost, script, context);
+            var result = await _runner.RunAsync(run, _session);
+            if (result.Succeeded)
+            {
+                Changes.Add(run.Change);
+                ScriptResults.Add($"{script.Name}: {(string.IsNullOrWhiteSpace(run.LastRun?.Output) ? "done" : run.LastRun!.Output)}");
+            }
+            else
+            {
+                failed++;
+                ScriptResults.Add($"{script.Name}: failed. {run.LastRun?.Error ?? result.Error}");
+            }
+        }
+
+        return failed;
     }
 
     private async Task ReloadDirectoryAsync(CancellationToken cancellationToken)

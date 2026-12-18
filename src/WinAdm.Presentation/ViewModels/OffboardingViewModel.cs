@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Model;
 using WinAdm.Core.Offboarding;
+using WinAdm.Core.Scheduling;
+using WinAdm.Core.Scripts;
 
 namespace WinAdm.Presentation.ViewModels;
 
@@ -21,10 +23,34 @@ public enum OffboardingStage
 }
 
 /// <summary>Creates offboarding wizards for the user card. Settings such as the leavers OU come from here.</summary>
-public sealed class OffboardingViewModelFactory(IDirectoryWriter writer, OperationRunner runner, OffboardingDefaults defaults)
+/// <remarks>The script and schedule services are optional: without them the wizard offers no scripts and cannot delay license removal.</remarks>
+public sealed class OffboardingViewModelFactory(
+    IDirectoryWriter writer,
+    OperationRunner runner,
+    OffboardingDefaults defaults,
+    IScriptStore? scripts = null,
+    IScriptHost? scriptHost = null,
+    IScheduleStore? schedule = null,
+    TimeProvider? clock = null)
 {
-    public OffboardingViewModel Create(UserDetails user, Session session) =>
-        new(user, session, new OffboardingPlanner(writer), new OffboardingExecutor(runner), defaults);
+    public OffboardingViewModel Create(UserDetails user, Session session) => Create(user, session, []);
+
+    /// <summary>Creates the wizard with the script library loaded.</summary>
+    public async Task<OffboardingViewModel> CreateAsync(UserDetails user, Session session, CancellationToken cancellationToken = default)
+    {
+        var available = scripts is null || scriptHost is null ? [] : await scripts.ListAsync(cancellationToken);
+        return Create(user, session, available);
+    }
+
+    private OffboardingViewModel Create(UserDetails user, Session session, IReadOnlyList<CustomScript> available) =>
+        new(user, session, new OffboardingPlanner(writer, scriptHost), new OffboardingExecutor(runner), defaults,
+            new OffboardingAutomation(available, schedule, runner, clock ?? TimeProvider.System));
+}
+
+/// <summary>Scripts the admin can add as steps, and where a delayed license removal is scheduled.</summary>
+public sealed record OffboardingAutomation(IReadOnlyList<CustomScript> Scripts, IScheduleStore? Schedule, OperationRunner? Runner, TimeProvider Clock)
+{
+    public static OffboardingAutomation None { get; } = new([], null, null, TimeProvider.System);
 }
 
 /// <summary>Per-tenant defaults for the wizard. Later read from settings; demo mode passes the demo forest's OU.</summary>
@@ -37,10 +63,20 @@ public sealed partial class OffboardingViewModel : ObservableObject
     private readonly Session _session;
     private readonly OffboardingPlanner _planner;
     private readonly OffboardingExecutor _executor;
+    private readonly OffboardingAutomation _automation;
     private OffboardingPlan? _plan;
 
-    public OffboardingViewModel(UserDetails user, Session session, OffboardingPlanner planner, OffboardingExecutor executor, OffboardingDefaults defaults)
+    public OffboardingViewModel(UserDetails user, Session session, OffboardingPlanner planner, OffboardingExecutor executor, OffboardingDefaults defaults, OffboardingAutomation? automation = null)
     {
+        _automation = automation ?? OffboardingAutomation.None;
+        foreach (var script in _automation.Scripts)
+        {
+            var item = new Onboarding.SelectableItem(script.Id, script.Name, script.Description);
+            item.PropertyChanged += (_, _) => Validate();
+            Scripts.Add(item);
+        }
+
+        CanDelayLicenseRemoval = _automation.Schedule is not null && _automation.Runner is not null && user.Licenses.Count > 0;
         _user = user;
         _session = session;
         _planner = planner;
@@ -111,6 +147,21 @@ public sealed partial class OffboardingViewModel : ObservableObject
     [ObservableProperty]
     public partial bool MoveToLeaversOu { get; set; }
 
+    /// <summary>Custom scripts the admin can tick to run as the last steps.</summary>
+    public ObservableCollection<Onboarding.SelectableItem> Scripts { get; } = [];
+
+    public bool HasScripts => Scripts.Count > 0;
+
+    /// <summary>True when licenses can be removed later by a scheduled action instead of now.</summary>
+    public bool CanDelayLicenseRemoval { get; }
+
+    /// <summary>Keep the licenses for now and schedule their removal <see cref="LicenseRemovalDelayDays"/> days after the run.</summary>
+    [ObservableProperty]
+    public partial bool DelayLicenseRemoval { get; set; }
+
+    [ObservableProperty]
+    public partial int LicenseRemovalDelayDays { get; set; } = 30;
+
     [ObservableProperty]
     public partial string LeaversOu { get; set; } = string.Empty;
 
@@ -148,9 +199,12 @@ public sealed partial class OffboardingViewModel : ObservableObject
         MailboxDelegateUpn = HasMailbox && GrantMailboxAccess ? MailboxDelegateUpn : null,
         AutoReplyMessage = HasMailbox && SetAutoReply ? AutoReplyMessage : null,
         RemoveGroups = RemoveGroups,
-        RemoveLicenses = RemoveLicenses,
         LeaversOu = HasAdAccount && MoveToLeaversOu ? LeaversOu : null,
+        RemoveLicenses = RemoveLicenses && !IsDelayingLicenses,
+        Scripts = Scripts.Where(x => x.IsSelected).Select(x => _automation.Scripts.First(s => s.Id == x.Id)).ToList(),
     };
+
+    private bool IsDelayingLicenses => CanDelayLicenseRemoval && RemoveLicenses && DelayLicenseRemoval;
 
     /// <summary>Keeps the default reply matching whether there is a delegate, unless the admin wrote their own.</summary>
     partial void OnGrantMailboxAccessChanged(bool value)
@@ -188,6 +242,11 @@ public sealed partial class OffboardingViewModel : ObservableObject
             errors.Add("Enter the automatic reply, or untick that step.");
         }
 
+        if (IsDelayingLicenses && LicenseRemovalDelayDays is < 1 or > 365)
+        {
+            errors.Add("Remove licenses after 1 to 365 days.");
+        }
+
         if (!errors.SequenceEqual(ValidationErrors))
         {
             ValidationErrors.Clear();
@@ -217,6 +276,11 @@ public sealed partial class OffboardingViewModel : ObservableObject
         foreach (var skipped in _plan.Skipped)
         {
             SkippedSteps.Add($"{skipped.Title}: {skipped.Reason}");
+        }
+
+        if (IsDelayingLicenses)
+        {
+            SkippedSteps.Add($"Remove licenses: scheduled for {ScheduleActionOperation.Format(LicenseRemovalDue)}, {LicenseRemovalDelayDays} days after the run");
         }
 
         ReviewSummary = _plan.Steps.Count == 0
@@ -257,8 +321,33 @@ public sealed partial class OffboardingViewModel : ObservableObject
             ? $"{DisplayName} is offboarded. All {outcomes.Count} steps succeeded."
             : $"{failed} of {outcomes.Count} steps failed{(notRun > 0 ? $" and {notRun} did not run" : "")}. " +
               "Fix the cause and finish the failed steps by hand or run offboarding again; steps that succeeded are skipped next time.";
+        if (IsDelayingLicenses)
+        {
+            ResultSummary += " " + await ScheduleLicenseRemovalAsync(cancellationToken);
+        }
+
         Stage = OffboardingStage.Done;
         Completed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private DateTimeOffset LicenseRemovalDue => _automation.Clock.GetUtcNow().AddDays(LicenseRemovalDelayDays);
+
+    private async Task<string> ScheduleLicenseRemovalAsync(CancellationToken cancellationToken)
+    {
+        var action = new ScheduledAction(
+            Guid.NewGuid().ToString("N"),
+            ScheduledActionKind.RemoveLicenses,
+            _user.Summary.Id,
+            UserPrincipalName,
+            DisplayName,
+            LicenseRemovalDue,
+            _automation.Clock.GetUtcNow(),
+            _session.AdminUpn,
+            Note: "Offboarding");
+        var result = await _automation.Runner!.RunAsync(new ScheduleActionOperation(_automation.Schedule!, action), _session, cancellationToken);
+        return result.Succeeded
+            ? $"Licenses will be removed on {ScheduleActionOperation.Format(action.DueAt)}."
+            : $"The license removal could not be scheduled: {result.Error} Remove the licenses by hand.";
     }
 }
 

@@ -118,6 +118,10 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 - Templates are JSON files in `%LOCALAPPDATA%\WinAdm\Templates\<tenant>\`, one per template, so they can be backed up or copied between machines. Demo mode starts with three examples.
 - The initial password is generated, shown once in the wizard and never written to the change log.
 
+## Scripts and scheduled actions
+
+**Scripts** keeps custom PowerShell scripts that run as a step in an onboarding template, in offboarding or on a schedule. **Schedule…** on the user card runs an action (disable, remove licenses, run a script, …) on a later date, and **Scheduled** lists what is waiting. Everything is stored locally. See [docs/automation.md](docs/automation.md).
+
 ## How to add a feature
 
 - Reads go through `IDirectoryProvider`. Add to it, implement in `WinAdm.Demo`, then in the live provider.

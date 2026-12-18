@@ -90,5 +90,6 @@ public sealed class JsonTemplateStore(string directory) : ITemplateStore
         Groups = t.Groups ?? [],
         Licenses = t.Licenses ?? [],
         Mailbox = t.Mailbox is null ? TemplateMailbox.Default : t.Mailbox with { AliasFormats = t.Mailbox.AliasFormats ?? [] },
+        Scripts = t.Scripts ?? [],
     };
 }

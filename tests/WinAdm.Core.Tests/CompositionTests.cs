@@ -4,7 +4,10 @@ using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Automation;
 using WinAdm.Presentation.ViewModels.Onboarding;
+using WinAdm.Core.Scripts;
+using WinAdm.Core.Scheduling;
 
 namespace WinAdm.Core.Tests;
 
@@ -51,6 +54,12 @@ public sealed class CompositionTests : IDisposable
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
         Assert.NotNull(sp.GetService<IDirectoryWriter>());
+        Assert.IsType<WinAdm.Demo.DemoScriptHost>(sp.GetRequiredService<IScriptHost>());
+        sp.GetRequiredService<ScriptsViewModel>();
+        sp.GetRequiredService<ScheduledActionsViewModel>();
+        sp.GetRequiredService<ScheduleActionViewModelFactory>();
+        sp.GetRequiredService<ScheduleMonitor>();
+        Assert.StartsWith(_root, Assert.IsType<JsonScheduleStore>(sp.GetRequiredService<IScheduleStore>()).Path);
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
     }
@@ -74,6 +83,10 @@ public sealed class CompositionTests : IDisposable
         Assert.Equal("OU=Leavers,DC=corp,DC=contoso,DC=com", sp.GetRequiredService<OffboardingDefaults>().LeaversOu);
         Assert.NotNull(sp.GetService<OffboardingViewModelFactory>());
         Assert.NotNull(sp.GetService<Func<Session, NewUserWizardViewModel>>());
+        Assert.IsType<PowerShellScriptHost>(sp.GetRequiredService<IScriptHost>());
+        sp.GetRequiredService<ScriptsViewModel>();
+        sp.GetRequiredService<ScheduledActionsViewModel>();
+        sp.GetRequiredService<ScheduleMonitor>();
         sp.GetRequiredService<TemplatesViewModel>();
         sp.GetRequiredService<AuditLogViewModel>();
     }

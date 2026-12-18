@@ -21,7 +21,8 @@ public static class DemoTemplates
             new TemplateMailbox(["{f}{last}@" + Domain, "{first}.{last}@sales." + Domain], "sv-SE", "W. Europe Standard Time", ArchiveEnabled: true),
             Department: "Sales",
             JobTitle: "Account Manager",
-            Office: "Stockholm"),
+            Office: "Stockholm",
+            Scripts: [new(DemoScripts.HomeFolderId, "Create home folder")]),
         new(
             "demo-operations",
             "Operations frontline",

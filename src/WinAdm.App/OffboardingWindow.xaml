@@ -75,6 +75,12 @@
 
                     <CheckBox Style="{StaticResource StepCheck}" Content="Remove all licenses" IsChecked="{Binding RemoveLicenses}" />
                     <TextBlock Style="{StaticResource Hint}" Text="Runs after the mailbox is converted, so no mail is lost." />
+                    <StackPanel Orientation="Horizontal" Style="{StaticResource Indented}" IsEnabled="{Binding RemoveLicenses}"
+                                Visibility="{Binding CanDelayLicenseRemoval, Converter={StaticResource BoolToVisibility}}">
+                        <CheckBox Content="Keep them for now and remove them after" IsChecked="{Binding DelayLicenseRemoval}" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding LicenseRemovalDelayDays, UpdateSourceTrigger=PropertyChanged}" Width="50" Margin="8,0" IsEnabled="{Binding DelayLicenseRemoval}" />
+                        <TextBlock Text="days" VerticalAlignment="Center" />
+                    </StackPanel>
 
                     <StackPanel IsEnabled="{Binding HasAdAccount}">
                         <CheckBox Style="{StaticResource StepCheck}" Content="Move to leavers OU" IsChecked="{Binding MoveToLeaversOu}" />
@@ -83,6 +89,21 @@
                     </StackPanel>
                     <TextBlock Style="{StaticResource Hint}" Text="Cloud-only user, there is no OU to move."
                                Visibility="{Binding HasAdAccount, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                    <StackPanel Visibility="{Binding HasScripts, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Custom scripts" FontWeight="SemiBold" Margin="0,12,0,0" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0" Text="Run last, in this order, after every other step." />
+                        <ItemsControl ItemsSource="{Binding Scripts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" Margin="0,6,0,0" />
+                                        <TextBlock Text="{Binding Detail}" Margin="28,0,0,0" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding ValidationErrors}" Margin="0,16,0,0">
                         <ItemsControl.ItemTemplate>

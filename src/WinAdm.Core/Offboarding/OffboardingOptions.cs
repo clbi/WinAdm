@@ -1,3 +1,5 @@
+using WinAdm.Core.Scripts;
+
 namespace WinAdm.Core.Offboarding;
 
 /// <summary>
@@ -27,6 +29,9 @@ public sealed record OffboardingOptions
 
     /// <summary>Distinguished name of the leavers OU. Null or empty skips the step.</summary>
     public string? LeaversOu { get; init; }
+
+    /// <summary>Custom scripts to run last, one step each, in this order.</summary>
+    public IReadOnlyList<CustomScript> Scripts { get; init; } = [];
 
     public const string DefaultAutoReply =
         "Thank you for your email. {name} no longer works here. For assistance, please contact {delegate}.";

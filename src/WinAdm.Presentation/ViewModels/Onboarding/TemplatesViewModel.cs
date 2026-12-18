@@ -4,12 +4,15 @@ using CommunityToolkit.Mvvm.Input;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Model;
 using WinAdm.Core.Onboarding;
+using WinAdm.Core.Scripts;
 
 namespace WinAdm.Presentation.ViewModels.Onboarding;
 
 /// <summary>The template manager: list, create, copy, edit, save and delete onboarding templates.</summary>
-public sealed partial class TemplatesViewModel(ITemplateStore store, IOnboardingCatalog catalog, IDirectoryProvider directory) : ObservableObject
+/// <param name="scripts">Custom scripts a template can run. Without a store, templates offer no scripts.</param>
+public sealed partial class TemplatesViewModel(ITemplateStore store, IOnboardingCatalog catalog, IDirectoryProvider directory, IScriptStore? scripts = null) : ObservableObject
 {
+    private IReadOnlyList<CustomScript> _scripts = [];
     private IReadOnlyList<GroupSummary> _groups = [];
     private IReadOnlyList<AvailableLicense> _licenses = [];
 
@@ -43,6 +46,7 @@ public sealed partial class TemplatesViewModel(ITemplateStore store, IOnboarding
             _licenses = await catalog.ListLicensesAsync(cancellationToken);
             Reset(OrganizationalUnits, await catalog.ListOrganizationalUnitsAsync(cancellationToken));
             Reset(Domains, await catalog.ListDomainsAsync(cancellationToken));
+            _scripts = scripts is null ? [] : await scripts.ListAsync(cancellationToken);
             Reset(Templates, await store.ListAsync(cancellationToken));
             SelectedTemplate = Templates.FirstOrDefault();
             StatusText = Templates.Count == 0 ? "No templates yet. Create one to get started." : $"{Templates.Count} templates";
@@ -58,7 +62,7 @@ public sealed partial class TemplatesViewModel(ITemplateStore store, IOnboarding
     }
 
     partial void OnSelectedTemplateChanged(OnboardingTemplate? value) =>
-        Editor = value is null ? null : new TemplateEditorViewModel(value, _groups, _licenses);
+        Editor = value is null ? null : new TemplateEditorViewModel(value, _groups, _licenses, _scripts);
 
     [RelayCommand]
     private void New()

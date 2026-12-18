@@ -8,6 +8,7 @@ using WinAdm.Composition;
 using WinAdm.Core.Configuration;
 using WinAdm.Presentation.Dialogs;
 using WinAdm.Presentation.ViewModels;
+using WinAdm.Presentation.ViewModels.Automation;
 using WinAdm.Presentation.ViewModels.Onboarding;
 
 namespace WinAdm.App;
@@ -33,6 +34,12 @@ public partial class App : Application
         services.AddSingleton<Func<TemplatesWindow>>(sp => () => sp.GetRequiredService<TemplatesWindow>());
         services.AddTransient<AuditLogWindow>();
         services.AddSingleton<Func<AuditLogWindow>>(sp => () => sp.GetRequiredService<AuditLogWindow>());
+        services.AddTransient<ScriptsWindow>();
+        services.AddSingleton(sp => new AutomationServices(
+            () => sp.GetRequiredService<ScriptsWindow>(),
+            sp.GetService<ScheduledActionsViewModel>(),
+            sp.GetService<ScheduleActionViewModelFactory>(),
+            sp.GetService<ScheduleMonitor>()));
 
         // Offboarding and the new-user wizard are registered only when the app can write.
         services.AddSingleton(sp => new MainWindow(
@@ -40,7 +47,8 @@ public partial class App : Application
             sp.GetService<OffboardingViewModelFactory>(),
             sp.GetRequiredService<Func<AuditLogWindow>>(),
             sp.GetService<Func<Session, NewUserWizardViewModel>>(),
-            sp.GetRequiredService<Func<TemplatesWindow>>()));
+            sp.GetRequiredService<Func<TemplatesWindow>>(),
+            sp.GetRequiredService<AutomationServices>()));
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         var window = _services.GetRequiredService<MainWindow>();
