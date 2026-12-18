@@ -1,14 +1,18 @@
 name: Release
 
-# Push a tag such as v0.1.0, or run this workflow from the Actions tab with a
-# tag name, to build WinAdm and publish a GitHub Release. A manual run creates
-# the tag on the commit it runs on.
+# Three ways to publish a GitHub Release of WinAdm:
+# - merge a new or changed docs/releases/<tag>.md to main (the tag is created
+#   on that commit unless it already exists),
+# - push a tag such as v0.1.0,
+# - run this workflow from the Actions tab with a tag name.
 # Release notes come from docs/releases/<tag>.md. Tags below v1 and tags with
 # a suffix (v1.2.0-beta.1) are published as pre-releases.
 
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['docs/releases/*.md']
   workflow_dispatch:
     inputs:
       tag:
@@ -23,16 +27,36 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find release notes changed on main
+        id: pick
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        shell: pwsh
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          $files = git diff --name-only --diff-filter=AM "$env:BEFORE" HEAD -- 'docs/releases/*.md'
+          $tags = @($files | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) } |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$' } |
+            Where-Object { -not (git tag --list $_) })
+          if ($tags.Count -eq 0) { Write-Host 'No new release to publish.'; "tag=" >> $env:GITHUB_OUTPUT; exit 0 }
+          $tag = $tags | Sort-Object { [version](($_.TrimStart('v') -split '-')[0]) } | Select-Object -Last 1
+          Write-Host "Publishing $tag"
+          "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - uses: actions/setup-dotnet@v4
+        if: steps.pick.outcome == 'skipped' || steps.pick.outputs.tag != ''
         with:
           dotnet-version: 10.0.x
 
       - name: Read version from tag
         id: version
+        if: steps.pick.outcome == 'skipped' || steps.pick.outputs.tag != ''
         shell: pwsh
         env:
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ inputs.tag || steps.pick.outputs.tag || github.ref_name }}
         run: |
           $tag = $env:TAG
           if ($tag -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Not a version tag: $tag" }
@@ -48,9 +72,11 @@ jobs:
           "notes=$notes" >> $env:GITHUB_OUTPUT
 
       - name: Test
+        if: steps.pick.outcome == 'skipped' || steps.pick.outputs.tag != ''
         run: dotnet test WinAdm.slnx -c Release
 
       - name: Publish
+        if: steps.pick.outcome == 'skipped' || steps.pick.outputs.tag != ''
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
@@ -79,6 +105,7 @@ jobs:
           Get-Content dist/SHA256SUMS.txt
 
       - name: Create GitHub Release
+        if: steps.pick.outcome == 'skipped' || steps.pick.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
