@@ -4,6 +4,7 @@ using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
 using WinAdm.Core.Devices;
 using WinAdm.Core.Onboarding;
+using WinAdm.Core.Profiles;
 using WinAdm.Demo;
 using WinAdm.Graph;
 using WinAdm.Presentation.Dialogs;
@@ -22,7 +23,22 @@ public sealed record WinAdmPaths(string LocalData, string RoamingData)
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinAdm"));
 
     public string Templates(string tenantKey) =>
-        Path.Combine(LocalData, "Templates", string.Concat(tenantKey.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)));
+        Path.Combine(LocalData, "Templates", SafeName(tenantKey));
+
+    /// <summary>The customer list, next to settings.json.</summary>
+    public string Profiles => Path.Combine(RoamingData, "profiles.json");
+
+    /// <summary>
+    /// Folders for one customer. Each customer gets its own change log, templates and sign-in cache under Profiles\&lt;id&gt;.
+    /// The settings.json tenant and the Fabrikam demo keep the top folders, so data from before profiles stays where it was.
+    /// </summary>
+    public WinAdmPaths For(ConnectionProfile profile) =>
+        profile.Id is ProfileSeeder.SettingsProfileId or DemoProfiles.FabrikamId
+            ? this
+            : new(Path.Combine(LocalData, "Profiles", SafeName(profile.Id)), Path.Combine(RoamingData, "Profiles", SafeName(profile.Id)));
+
+    private static string SafeName(string name) =>
+        string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 }
 
 /// <summary>
@@ -42,7 +58,7 @@ public static class WinAdmServices
         }
         else
         {
-            AddDemo(services, paths);
+            AddDemo(services, paths, DemoCompany.Find(settings.DemoCompany));
         }
 
         // Demo changes go to their own file so they never mix with changes made in a real tenant.
@@ -70,17 +86,18 @@ public static class WinAdmServices
         return services;
     }
 
-    private static void AddDemo(IServiceCollection services, WinAdmPaths paths)
+    private static void AddDemo(IServiceCollection services, WinAdmPaths paths, DemoCompany company)
     {
-        services.AddSingleton<DemoData>();
-        services.AddSingleton<IAuthenticator, DemoAuthenticator>();
+        services.AddSingleton(company);
+        services.AddSingleton(_ => new DemoData(company));
+        services.AddSingleton<IAuthenticator>(_ => new DemoAuthenticator(company));
         services.AddSingleton<IDirectoryProvider>(sp => new DemoDirectoryProvider(sp.GetRequiredService<DemoData>()));
 
         // Onboarding templates are kept per tenant, since they name its groups and licenses.
         services.AddSingleton<ITemplateStore>(_ =>
         {
             var store = new JsonTemplateStore(paths.Templates("demo"));
-            Task.Run(() => DemoTemplates.SeedAsync(store)).GetAwaiter().GetResult();
+            Task.Run(() => DemoTemplates.SeedAsync(store, company)).GetAwaiter().GetResult();
             return store;
         });
         services.AddSingleton<IOnboardingCatalog, DemoOnboardingCatalog>();
@@ -89,7 +106,7 @@ public static class WinAdmServices
         services.AddSingleton<IDeviceActions>(sp => sp.GetRequiredService<DemoDeviceManagement>());
 
         services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
-        AddWriteFeatures(services, DemoData.LeaversOu);
+        AddWriteFeatures(services, company.LeaversOu);
     }
 
     /// <summary>Everything that changes the directory. Needs an <see cref="IDirectoryWriter"/>.</summary>

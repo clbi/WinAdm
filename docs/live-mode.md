@@ -34,6 +34,12 @@ To do it by hand instead, in the [Entra admin center](https://entra.microsoft.co
 
 ## 2. Point WinAdm at it
 
+The easiest way is **Customers… → New** in the top bar, which also lets you
+keep several tenants side by side. See [customers.md](customers.md).
+
+On a fresh install you can instead preconfigure one tenant in a settings file.
+WinAdm reads it the first time it starts and turns it into the first customer:
+
 Create `%APPDATA%\WinAdm\settings.json`:
 
 ```json
