@@ -16,6 +16,8 @@ always acts as the signed-in person (delegated permissions). Give service desk s
 | New user (onboarding) | ✓ | | |
 | Offboarding | ✓ | | |
 | Edit onboarding templates | ✓ | | |
+| Edit custom scripts | ✓ | | |
+| Schedule actions, and run them when they come due | ✓ | | |
 
 The table lives in code in `src/WinAdm.Core/Roles/AppRole.cs` (`RolePolicy`).
 

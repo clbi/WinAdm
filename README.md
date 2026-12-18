@@ -74,6 +74,7 @@ When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/
 | Exchange Online connector | ✅ (simulated) | Coming next |
 | Onboarding templates | ✅ | ✅ |
 | Change log with integrity check, search and export | ✅ | ✅ |
+| Custom PowerShell steps, scheduled actions | ✅ (scripts simulated) | ✅ Scripts run in PowerShell on your PC |
 
 The live Entra ID and AD connectors are covered by tests against a simulated Graph API and LDAP directory and have not yet been run against a production tenant or domain controller.
 

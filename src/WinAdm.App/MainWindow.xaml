@@ -44,9 +44,10 @@
                             Visibility="{Binding CanEditTemplates, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Edit onboarding templates" />
                     <Button Content="Scripts" Margin="0,0,8,0" Click="OpenScripts_Click" IsEnabled="{Binding IsSignedIn}"
+                            Visibility="{Binding CanManageScripts, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Custom PowerShell scripts for onboarding, offboarding and scheduled actions" />
                     <Button Content="Scheduled" Margin="0,0,8,0" Click="OpenSchedule_Click" IsEnabled="{Binding IsSignedIn}" x:Name="ScheduledButton"
-                            Visibility="{Binding CanWrite, Converter={StaticResource BoolToVisibility}}"
+                            Visibility="{Binding CanSchedule, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Actions waiting to run on a set date" />
                     <Button Content="Change log" Margin="0,0,8,0" Click="OpenChangeLog_Click" ToolTip="Everything WinAdm has changed" />
                     <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}"
@@ -123,7 +124,7 @@
                             <StackPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Schedule…" Margin="8,0,0,0"
-                                            Visibility="{Binding DataContext.CanWrite, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
+                                            Visibility="{Binding DataContext.CanSchedule, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
                                             Click="Schedule_Click" ToolTip="Disable the account, remove licenses or run a script on a later date" />
                                     <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Offboard…"
                                             Visibility="{Binding DataContext.CanOffboard, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"

@@ -50,6 +50,6 @@ How they run:
 - WinAdm checks once at sign-in and then every minute while it is open and signed in to that tenant. An action whose time passed while WinAdm was closed runs at the next sign-in, so the date is "on or after", not exact.
 - The change is worked out from the user's state when it runs, not when it was scheduled. Removing licenses from a user who has none succeeds with "Nothing to change".
 - Each run is an ordinary operation in the change log, named `Scheduled: …` and logged under the admin who is signed in when it runs. Scheduling and cancelling are logged too.
-- Scheduling needs write access, so it is only offered where WinAdm can write (demo mode until the live writer is in).
+- Only the Admin role (see [roles.md](roles.md)) sees scripts and scheduling, and due actions only run while an Admin is signed in.
 
 The schedule is one JSON file per tenant: `%LOCALAPPDATA%\WinAdm\Schedules\<tenant>.json`. Finished and cancelled actions stay in it as history.

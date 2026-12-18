@@ -52,9 +52,10 @@ public partial class MainWindow : Window
 
         _viewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.Session))
+            if (e.PropertyName is nameof(MainViewModel.Session) or nameof(MainViewModel.CanSchedule))
             {
-                monitor.Attach(_viewModel.Session);
+                // Due actions run as whoever is signed in, so only while that person may schedule them.
+                monitor.Attach(_viewModel.CanSchedule ? _viewModel.Session : null);
                 if (_automation.Schedule is not null)
                 {
                     _automation.Schedule.Session = _viewModel.Session;
