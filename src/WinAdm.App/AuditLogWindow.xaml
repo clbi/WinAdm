@@ -5,26 +5,35 @@
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="16">
         <!-- Filters -->
-        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <TextBox Width="280" Margin="0,0,12,0" VerticalAlignment="Center"
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+            <TextBox Width="280" Margin="0,0,12,8" VerticalAlignment="Center"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
-                     ToolTip="Search admin, operation, target, attribute or values" />
+                     ToolTip="Search admin, operation, target, attribute or values. Every word must match; use &quot;quotes&quot; for a phrase." />
+            <ComboBox Width="200" Margin="0,0,12,8" ItemsSource="{Binding Actors}" SelectedItem="{Binding ActorFilter}"
+                      ToolTip="Only changes made by this admin" />
+            <ComboBox Width="170" Margin="0,0,12,8" ItemsSource="{Binding Operations}" SelectedItem="{Binding OperationFilter}"
+                      ToolTip="Only this kind of change" />
             <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <DatePicker Width="130" Margin="0,0,12,0" SelectedDate="{Binding FromDate}" />
+            <DatePicker Width="130" Margin="0,0,12,8" SelectedDate="{Binding FromDate}" />
             <TextBlock Text="To" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <DatePicker Width="130" Margin="0,0,12,0" SelectedDate="{Binding ToDate}" />
+            <DatePicker Width="130" Margin="0,0,12,8" SelectedDate="{Binding ToDate}" />
             <TextBlock Text="Outcome" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <ComboBox Width="120" Margin="0,0,12,0" ItemsSource="{Binding Outcomes}" SelectedItem="{Binding Outcome}" />
-            <Button Content="Clear filters" Margin="0,0,8,0" Command="{Binding ClearFiltersCommand}" />
-            <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+            <ComboBox Width="120" Margin="0,0,12,8" ItemsSource="{Binding Outcomes}" SelectedItem="{Binding Outcome}" />
+            <Button Content="Clear filters" Margin="0,0,8,8" Command="{Binding ClearFiltersCommand}" />
+            <Button Content="Refresh" Margin="0,0,8,8" Command="{Binding RefreshCommand}" />
         </WrapPanel>
 
         <!-- Status and integrity check -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <Button DockPanel.Dock="Right" Content="Check integrity" Command="{Binding VerifyCommand}"
                     ToolTip="Checks that no entry was changed or removed outside WinAdm" />
+            <Button DockPanel.Dock="Right" Content="Export…" Margin="0,0,12,0" Command="{Binding ExportCommand}"
+                    ToolTip="Saves every entry that matches the filters, not only the ones shown" />
+            <ComboBox DockPanel.Dock="Right" Width="150" Margin="0,0,8,0" ItemsSource="{Binding ExportFormats}" SelectedItem="{Binding ExportFormat}"
+                      DisplayMemberPath="Name" ToolTip="CSV for Excel, JSON, or JSON Lines and CEF for a SIEM" />
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="{Binding StatusText}" Opacity="0.8" />
+                <TextBlock Text="{Binding ExportText}" Opacity="0.8" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding IntegrityText}" FontWeight="SemiBold" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>
