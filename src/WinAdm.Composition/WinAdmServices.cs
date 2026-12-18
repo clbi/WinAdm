@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using WinAdm.ActiveDirectory;
 using WinAdm.Core.Abstractions;
 using WinAdm.Core.Configuration;
 using WinAdm.Core.Onboarding;
@@ -34,7 +35,7 @@ public static class WinAdmServices
 
         if (settings.Mode == ConnectionMode.Live)
         {
-            AddLive(services, settings.Entra, paths, parentWindow);
+            AddLive(services, settings, paths, parentWindow);
         }
         else
         {
@@ -70,11 +71,15 @@ public static class WinAdmServices
         });
         services.AddSingleton<IOnboardingCatalog, DemoOnboardingCatalog>();
 
-        // Writes exist only in demo mode until a Graph/AD writer is built. Everything that changes the directory
-        // is registered here, so live mode cannot resolve it and the UI hides it (MainViewModel.CanWrite).
         services.AddSingleton<IDirectoryWriter>(sp => new DemoDirectoryWriter(sp.GetRequiredService<DemoData>(), sp.GetRequiredService<TimeProvider>()));
+        AddWriteFeatures(services, DemoData.LeaversOu);
+    }
+
+    /// <summary>Everything that changes the directory. Needs an <see cref="IDirectoryWriter"/>.</summary>
+    private static void AddWriteFeatures(IServiceCollection services, string? leaversOu)
+    {
         services.AddSingleton<QuickActionsViewModel>();
-        services.AddSingleton(new OffboardingDefaults(DemoData.LeaversOu));
+        services.AddSingleton(new OffboardingDefaults(leaversOu));
         services.AddSingleton<OffboardingViewModelFactory>();
         services.AddSingleton<Func<Session, NewUserWizardViewModel>>(sp => session => new NewUserWizardViewModel(
             sp.GetRequiredService<ITemplateStore>(),
@@ -84,13 +89,27 @@ public static class WinAdmServices
             session));
     }
 
-    private static void AddLive(IServiceCollection services, EntraSettings entra, WinAdmPaths paths, Func<IntPtr>? parentWindow)
+    private static void AddLive(IServiceCollection services, WinAdmSettings settings, WinAdmPaths paths, Func<IntPtr>? parentWindow)
     {
+        var entra = settings.Entra;
+        var ad = settings.ActiveDirectory;
         services.AddSingleton<IEntraTokenSource>(_ =>
             MsalTokenSource.Create(entra, parentWindow, Path.Combine(paths.RoamingData, "cache")));
         services.AddSingleton(sp => GraphAccessTokenProvider.CreateClient(sp.GetRequiredService<IEntraTokenSource>()));
         services.AddSingleton<IAuthenticator, LiveAuthenticator>();
-        services.AddSingleton<IDirectoryProvider, GraphDirectoryProvider>();
+        services.AddSingleton<IDirectoryProvider>(sp => new GraphDirectoryProvider(
+            sp.GetRequiredService<Microsoft.Graph.GraphServiceClient>(), sp.GetService<IOnPremisesDirectory>()));
+
+        // AD is only contacted when a change or lockout check touches an object synced from AD.
+        if (ad.Enabled)
+        {
+            services.AddSingleton<IOnPremisesDirectory>(sp => new ActiveDirectoryWriter(
+                () => LdapSession.Connect(ad.Server, ad.UseLdaps), sp.GetRequiredService<TimeProvider>()));
+        }
+
+        services.AddSingleton<IDirectoryWriter>(sp => new GraphDirectoryWriter(
+            sp.GetRequiredService<Microsoft.Graph.GraphServiceClient>(), sp.GetService<IOnPremisesDirectory>()));
+        AddWriteFeatures(services, string.IsNullOrWhiteSpace(ad.LeaversOu) ? null : ad.LeaversOu.Trim());
 
         // Until the live catalog exists, the template editor offers groups only; OUs, licenses and domains are typed in.
         services.AddSingleton<ITemplateStore>(new JsonTemplateStore(paths.Templates(entra.TenantId)));

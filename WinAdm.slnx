@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/WinAdm.ActiveDirectory/WinAdm.ActiveDirectory.csproj" />
     <Project Path="src/WinAdm.App/WinAdm.App.csproj" />
     <Project Path="src/WinAdm.Composition/WinAdm.Composition.csproj" />
     <Project Path="src/WinAdm.Core/WinAdm.Core.csproj" />
@@ -9,6 +10,7 @@
     <Project Path="src/WinAdm.Storage/WinAdm.Storage.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/WinAdm.ActiveDirectory.Tests/WinAdm.ActiveDirectory.Tests.csproj" />
     <Project Path="tests/WinAdm.Core.Tests/WinAdm.Core.Tests.csproj" />
     <Project Path="tests/WinAdm.Graph.Tests/WinAdm.Graph.Tests.csproj" />
   </Folder>
