@@ -20,7 +20,11 @@ public sealed class CustomerWorkspacesTests : IDisposable
     {
         _workspaces = new CustomerWorkspaces(
             new WinAdmPaths(Path.Combine(_root, "local"), Path.Combine(_root, "roaming")),
-            (services, _) => services.AddSingleton<IOperationDialogs, NoDialogs>());
+            (services, _) =>
+            {
+                services.AddSingleton<IOperationDialogs, NoDialogs>();
+                services.AddSingleton<ITypedConfirmation, NoDialogs>();
+            });
     }
 
     public void Dispose()
@@ -39,6 +43,7 @@ public sealed class CustomerWorkspacesTests : IDisposable
     {
         var fabrikam = _workspaces.Get(Demo("fabrikam")).GetRequiredService<MainViewModel>();
         var northwind = _workspaces.Get(Demo("northwind")).GetRequiredService<MainViewModel>();
+        _workspaces.Get(Demo("fabrikam")).GetRequiredService<WinAdm.Presentation.ViewModels.Devices.DevicesViewModelFactory>();
 
         await fabrikam.SignInCommand.ExecuteAsync(null);
         await northwind.SignInCommand.ExecuteAsync(null);
@@ -130,8 +135,10 @@ public sealed class CustomerWorkspacesTests : IDisposable
         Assert.Throws<ObjectDisposedException>(() => services.GetRequiredService<MainViewModel>());
     }
 
-    private sealed class NoDialogs : IOperationDialogs
+    private sealed class NoDialogs : IOperationDialogs, ITypedConfirmation
     {
+        public Task<bool> ConfirmTypedAsync(string title, IReadOnlyList<PlannedChange> changes, string mustType) => Task.FromResult(false);
+
         public Task<bool> ConfirmAsync(string title, IReadOnlyList<PlannedChange> changes) => Task.FromResult(false);
 
         public Task ShowResultAsync(string title, string message, bool succeeded, string? secret = null) => Task.CompletedTask;

@@ -13,6 +13,7 @@ WinAdm is **free**, runs on your own PC and talks straight to your own tenant. N
 - **Find anyone in a keystroke.** Search users, groups and devices as you type, by name, UPN, department or OS. Hundreds of objects are filtered instantly, with no waiting on a portal blade to load.
 - **The whole person on one card.** Identity, AD distinguished name, sync state, last sign-in, password age, MFA methods, mailbox, licenses, groups and devices side by side. Warning badges flag what needs attention: *Disabled*, *Locked out*, *No MFA*, *Sync error*.
 - **One-click fixes.** Reset a password, unlock, disable or enable, sign the user out everywhere, add or remove a group, right from the card.
+- **Devices and Intune.** Open *Manage devices…* on the card to see the user's PCs and phones with compliance, model, serial and last check-in. Sync, lock a lost phone, retire or wipe, and read a BitLocker recovery key or the Windows LAPS password. Every look at a key or password lands in the change log.
 - **Nothing happens by surprise.** Every change is previewed first, attribute by attribute, before and after. You confirm, then it runs.
 - **A change log you can trust.** Everything WinAdm does is recorded, and the log is tamper-evident: entries are hash-chained, so you can prove nobody edited the history afterwards.
 - **Hybrid done right.** WinAdm knows which accounts live in AD and sync to Entra ID, and which are cloud-only, and does each change in the right place.
@@ -73,6 +74,7 @@ When you are ready, connect it to your own tenant with [docs/live-mode.md](docs/
 | On-premises AD connector | ✅ (simulated) | ✅ |
 | Exchange Online connector | ✅ (simulated) | Coming next |
 | Onboarding templates | ✅ | ✅ |
+| Intune devices, BitLocker keys, LAPS passwords | ✅ | ✅ Microsoft Graph (new scopes: run the setup script again) |
 | Change log with integrity check, search and export | ✅ | ✅ |
 | Security overview (no MFA, inactive, privileged roles, expired passwords, risky sign-ins) | ✅ | ✅ Graph; sections that need a role or Entra ID P1/P2 show a warning instead |
 | License optimization (unused seats, cost per month, CSV export) | ✅ | ✅ Graph; prices are editable estimates |
@@ -103,7 +105,7 @@ The core, demo and presentation projects target plain `net10.0`, so they build a
 | --- | --- |
 | `src/WinAdm.Core` | Models, interfaces (`IDirectoryProvider`, `IAuthenticator`, `IOperation`, `IAuditLog`) and the search index. No UI, no Microsoft SDKs. |
 | `src/WinAdm.Demo` | Made-up Fabrikam directory and in-memory implementations of the core interfaces. Used in demo mode and tests. |
-| `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`, and `GraphDirectoryWriter`, which routes each write to Graph or AD. |
+| `src/WinAdm.Graph` | Live Entra ID connector: MSAL.NET sign-in (`MsalTokenSource`), `LiveAuthenticator`, `GraphDirectoryProvider`, `GraphDirectoryWriter`, which routes each write to Graph or AD, and `GraphDeviceManagement` for Intune, BitLocker and LAPS. |
 | `src/WinAdm.ActiveDirectory` | On-prem AD writer over LDAP (`ActiveDirectoryWriter`, `LdapSession`), Kerberos as the logged-on user. |
 | `src/WinAdm.Storage` | Local storage. `SqliteAuditLog` keeps the change log in `%LOCALAPPDATA%\WinAdm\` (`audit-demo.db` in demo mode). |
 | `src/WinAdm.Composition` | Dependency injection for both modes (`AddWinAdm`), minus WPF windows. Tested in `CompositionTests`. |

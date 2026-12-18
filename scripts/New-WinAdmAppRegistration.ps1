@@ -70,6 +70,9 @@ $GraphScopes = @(
     'User-PasswordProfile.ReadWrite.All', 'User.EnableDisableAccount.All',
     'User.RevokeSessions.All', 'GroupMember.ReadWrite.All',
     'User.ReadWrite.All', 'LicenseAssignment.ReadWrite.All',
+    # Phase 2: Intune and devices
+    'DeviceManagementManagedDevices.Read.All', 'DeviceManagementManagedDevices.PrivilegedOperations.All',
+    'BitlockerKey.Read.All', 'DeviceLocalCredential.Read.All',
     # Phase 2: security overview (privileged roles, risky sign-ins).
     'RoleManagement.Read.Directory', 'IdentityRiskEvent.Read.All'
 )
